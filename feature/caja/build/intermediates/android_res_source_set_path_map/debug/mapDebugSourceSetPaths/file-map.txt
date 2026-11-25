@@ -1,0 +1,9 @@
+com.cresci.finanzas.feature.caja-pngs-0 /home/dilmer/AndroidStudioProjects/CRESCIFinanzas/feature/caja/build/generated/res/pngs/debug
+com.cresci.finanzas.feature.caja-updated_navigation_xml-1 /home/dilmer/AndroidStudioProjects/CRESCIFinanzas/feature/caja/build/generated/updated_navigation_xml/debug
+com.cresci.finanzas.feature.caja-mergeDebugResources-2 /home/dilmer/AndroidStudioProjects/CRESCIFinanzas/feature/caja/build/intermediates/incremental/debug/mergeDebugResources/merged.dir
+com.cresci.finanzas.feature.caja-mergeDebugResources-3 /home/dilmer/AndroidStudioProjects/CRESCIFinanzas/feature/caja/build/intermediates/incremental/debug/mergeDebugResources/stripped.dir
+com.cresci.finanzas.feature.caja-debug-4 /home/dilmer/AndroidStudioProjects/CRESCIFinanzas/feature/caja/build/intermediates/merged_res/debug/mergeDebugResources
+com.cresci.finanzas.feature.caja-debug-5 /home/dilmer/AndroidStudioProjects/CRESCIFinanzas/feature/caja/build/intermediates/packaged_res/debug/packageDebugResources
+com.cresci.finanzas.feature.caja-debug-6 /home/dilmer/AndroidStudioProjects/CRESCIFinanzas/feature/caja/src/debug/res
+com.cresci.finanzas.feature.caja-main-7 /home/dilmer/AndroidStudioProjects/CRESCIFinanzas/feature/caja/src/main/res
+gradleHome-0 /home/dilmer/.gradle

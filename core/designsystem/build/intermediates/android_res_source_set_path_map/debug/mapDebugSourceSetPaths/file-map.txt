@@ -1,0 +1,9 @@
+com.cresci.finanzas.core.designsystem-pngs-0 /home/dilmer/AndroidStudioProjects/CRESCIFinanzas/core/designsystem/build/generated/res/pngs/debug
+com.cresci.finanzas.core.designsystem-updated_navigation_xml-1 /home/dilmer/AndroidStudioProjects/CRESCIFinanzas/core/designsystem/build/generated/updated_navigation_xml/debug
+com.cresci.finanzas.core.designsystem-mergeDebugResources-2 /home/dilmer/AndroidStudioProjects/CRESCIFinanzas/core/designsystem/build/intermediates/incremental/debug/mergeDebugResources/merged.dir
+com.cresci.finanzas.core.designsystem-mergeDebugResources-3 /home/dilmer/AndroidStudioProjects/CRESCIFinanzas/core/designsystem/build/intermediates/incremental/debug/mergeDebugResources/stripped.dir
+com.cresci.finanzas.core.designsystem-debug-4 /home/dilmer/AndroidStudioProjects/CRESCIFinanzas/core/designsystem/build/intermediates/merged_res/debug/mergeDebugResources
+com.cresci.finanzas.core.designsystem-debug-5 /home/dilmer/AndroidStudioProjects/CRESCIFinanzas/core/designsystem/build/intermediates/packaged_res/debug/packageDebugResources
+com.cresci.finanzas.core.designsystem-debug-6 /home/dilmer/AndroidStudioProjects/CRESCIFinanzas/core/designsystem/src/debug/res
+com.cresci.finanzas.core.designsystem-main-7 /home/dilmer/AndroidStudioProjects/CRESCIFinanzas/core/designsystem/src/main/res
+gradleHome-0 /home/dilmer/.gradle

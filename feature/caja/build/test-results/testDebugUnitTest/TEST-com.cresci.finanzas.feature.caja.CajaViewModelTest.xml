@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.cresci.finanzas.feature.caja.CajaViewModelTest" tests="1" skipped="0" failures="0" errors="0" timestamp="2026-11-24T20:07:22.961Z" hostname="Dilmer" time="0.454">
+  <properties/>
+  <testcase name="initialState_limitsVisibleMovementsToFourAndFlagsHasMore" classname="com.cresci.finanzas.feature.caja.CajaViewModelTest" time="0.441"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

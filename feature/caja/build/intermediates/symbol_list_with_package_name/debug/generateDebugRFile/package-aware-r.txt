@@ -1,0 +1,6 @@
+com.cresci.finanzas.feature.caja
+drawable gasto
+drawable imagen_cabecera_caja
+drawable ingreso
+drawable inventario
+drawable ventas

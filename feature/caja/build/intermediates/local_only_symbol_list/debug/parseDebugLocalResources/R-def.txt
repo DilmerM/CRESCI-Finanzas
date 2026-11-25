@@ -1,0 +1,7 @@
+R_DEF: Internal format may change without notice
+local
+drawable gasto
+drawable imagen_cabecera_caja
+drawable ingreso
+drawable inventario
+drawable ventas
