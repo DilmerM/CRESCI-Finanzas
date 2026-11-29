@@ -8,10 +8,10 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -39,6 +39,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -49,8 +50,6 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Popup
-import androidx.compose.ui.window.PopupProperties
 import com.cresci.finanzas.core.ui.CresciModalBottomSheet
 import com.cresci.finanzas.core.ui.CresciTactileButton
 import com.cresci.finanzas.core.ui.CresciTactileDefaults
@@ -116,6 +115,11 @@ fun PixelPaySandboxBottomSheet(
                 }
             }
         },
+        overlay = {
+            approvedReceipt?.let { receipt ->
+                BriefConfettiOverlay(triggerKey = receipt.transactionId)
+            }
+        },
     ) { dismissSmoothly ->
         // Encabezado PixelPay Checkout
         Row(
@@ -175,7 +179,6 @@ fun PixelPaySandboxBottomSheet(
 
         if (approvedReceipt != null) {
             val receipt = approvedReceipt!!
-            BriefConfettiOverlay(triggerKey = receipt.transactionId)
             Surface(
                 shape = RoundedCornerShape(16.dp),
                 color = Color(0xFFEAF7EE),
@@ -474,7 +477,7 @@ private data class ConfettiPiece(
 )
 
 @Composable
-private fun BriefConfettiOverlay(triggerKey: String) {
+private fun BoxScope.BriefConfettiOverlay(triggerKey: String) {
     val progress = remember(triggerKey) { Animatable(0f) }
     val pieces = remember(triggerKey) {
         val rng = Random(triggerKey.hashCode())
@@ -511,39 +514,35 @@ private fun BriefConfettiOverlay(triggerKey: String) {
     }
 
     if (progress.value < 1f) {
-        Popup(
-            alignment = Alignment.TopStart,
-            properties = PopupProperties(
-                focusable = false,
-                clippingEnabled = false,
-            ),
+        Canvas(
+            modifier = Modifier
+                .matchParentSize()
+                .clipToBounds(),
         ) {
-            Canvas(modifier = Modifier.fillMaxSize()) {
-                val globalT = progress.value
-                val globalAlpha = if (globalT > 0.72f) {
-                    ((1f - globalT) / 0.28f).coerceIn(0f, 1f)
-                } else {
-                    1f
-                }
+            val globalT = progress.value
+            val globalAlpha = if (globalT > 0.72f) {
+                ((1f - globalT) / 0.28f).coerceIn(0f, 1f)
+            } else {
+                1f
+            }
 
-                pieces.forEach { piece ->
-                    val localT = ((globalT - piece.startDelayFraction) / (1f - piece.startDelayFraction))
-                        .coerceIn(0f, 1f)
-                    if (localT > 0f) {
-                        val y = -30f + localT * piece.speedMultiplier * (size.height * 0.92f + 60f)
-                        val sway = sin(localT * piece.swayFrequency * 2f * PI).toFloat() * piece.swayAmplitude
-                        val x = piece.startXFraction * size.width + sway
-                        val rotation = piece.initialRotation + localT * piece.rotationSpeed
-                        val w = piece.widthDp.dp.toPx()
-                        val h = piece.heightDp.dp.toPx()
+            pieces.forEach { piece ->
+                val localT = ((globalT - piece.startDelayFraction) / (1f - piece.startDelayFraction))
+                    .coerceIn(0f, 1f)
+                if (localT > 0f) {
+                    val y = -30f + localT * piece.speedMultiplier * (size.height * 0.92f + 60f)
+                    val sway = sin(localT * piece.swayFrequency * 2f * PI).toFloat() * piece.swayAmplitude
+                    val x = piece.startXFraction * size.width + sway
+                    val rotation = piece.initialRotation + localT * piece.rotationSpeed
+                    val w = piece.widthDp.dp.toPx()
+                    val h = piece.heightDp.dp.toPx()
 
-                        rotate(degrees = rotation, pivot = Offset(x, y)) {
-                            drawRect(
-                                color = piece.color.copy(alpha = globalAlpha),
-                                topLeft = Offset(x - w / 2f, y - h / 2f),
-                                size = Size(w, h),
-                            )
-                        }
+                    rotate(degrees = rotation, pivot = Offset(x, y)) {
+                        drawRect(
+                            color = piece.color.copy(alpha = globalAlpha),
+                            topLeft = Offset(x - w / 2f, y - h / 2f),
+                            size = Size(w, h),
+                        )
                     }
                 }
             }

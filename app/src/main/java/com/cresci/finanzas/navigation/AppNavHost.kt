@@ -372,14 +372,13 @@ fun AppNavHost(
         val wasPremium = previousIsPremium
         previousIsPremium = isPremium
         if (!wasPremium && isPremium) {
-            val alreadyPlayedPremium = prefs.getBoolean("premium_audio_played_once", false)
-            if (!alreadyPlayedPremium) {
-                prefs.edit().putBoolean("premium_audio_played_once", true).apply()
-                introPlayer.startCustomAudio(
-                    rawResId = com.cresci.finanzas.R.raw.voz_bienvenido_cresci_premium,
-                    enableTour = false,
-                )
-            }
+            // Esperar un instante a que se cierre suavemente la hoja de pago PixelPay tras pulsar "Listo"
+            delay(220L)
+            prefs.edit().putBoolean("premium_audio_played_once", true).apply()
+            introPlayer.startCustomAudio(
+                rawResId = com.cresci.finanzas.R.raw.voz_bienvenido_cresci_premium,
+                enableTour = false,
+            )
         }
     }
 

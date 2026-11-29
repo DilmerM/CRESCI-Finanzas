@@ -78,9 +78,15 @@ class AssistantIntroPlayer(context: Context) {
 
     fun startCustomAudio(rawResId: Int, enableTour: Boolean = false) {
         if (isReleased) return
-        runCatching { mediaPlayer?.release() }
+        hasTriggeredThisSession = true
+        progressJob?.cancel()
+        progressJob = null
+        abandonFocus()
+        val prev = mediaPlayer
         mediaPlayer = null
         isPrepared = false
+        runCatching { prev?.stop() }
+        runCatching { prev?.release() }
         prepareAndStart(rawResId, enableTour = enableTour)
     }
 

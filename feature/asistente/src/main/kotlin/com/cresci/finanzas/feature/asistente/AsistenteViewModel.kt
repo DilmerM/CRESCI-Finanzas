@@ -91,6 +91,10 @@ sealed interface PendingConversation {
         val amountMinor: Long? = null,
         val note: String = "",
     ) : PendingConversation
+
+    data class SalesProductsFollowUp(
+        val date: LocalDate,
+    ) : PendingConversation
 }
 
 data class AutomaticChatMessage(
@@ -757,6 +761,58 @@ class AsistenteViewModel(
                 _pendingConversation.value = null
                 return false
             }
+
+            is PendingConversation.SalesProductsFollowUp -> {
+                if (CresciDictionaryEngine.isNegativeOrDone(rawInput)) {
+                    _pendingConversation.value = null
+                    val spoken = "Entendido. Si necesitas revisar otra fecha o hacer un registro, aquí estoy."
+                    appendMessage(
+                        AutomaticChatMessage(
+                            isUser = false,
+                            mode = _mode.value,
+                            text = "Listo.",
+                            spokenText = spoken,
+                            actionChipLabel = "Completado",
+                        )
+                    )
+                    speakIfEnabled(spoken, expectsReply = false)
+                    return true
+                }
+                val asksProducts = CresciDictionaryEngine.isAffirmative(rawInput) ||
+                    norm.contains("product") || norm.contains("cuales") || norm.contains("dime") || norm.contains("detalle")
+                if (asksProducts) {
+                    _pendingConversation.value = null
+                    val res = executeRichReadOnlyAction(
+                        AutomaticAction.QuerySalesStats(
+                            scope = SalesQueryScope.BY_DATE,
+                            targetDate = pending.date,
+                            showProductDetails = true,
+                        ),
+                        currencySymbol,
+                    )
+                    val keepListening = fromVoice && _autoListenAfterSpeech.value
+                    val spoken = if (keepListening && !res.spokenText.trimEnd().endsWith("?")) {
+                        "${res.spokenText}. ¿Deseas consultar otra fecha o hacer algo más?"
+                    } else {
+                        res.spokenText
+                    }
+                    appendMessage(
+                        AutomaticChatMessage(
+                            isUser = false,
+                            mode = _mode.value,
+                            text = res.text,
+                            codeSnippet = "cresci.ventas.detalle(\"${pending.date}\")",
+                            spokenText = spoken,
+                            actionChipLabel = "Detalle del ${formatDateDisplay(pending.date)}",
+                            quickSuggestions = res.quickSuggestions,
+                        )
+                    )
+                    speakIfEnabled(spoken, expectsReply = keepListening)
+                    return true
+                }
+                _pendingConversation.value = null
+                return false
+            }
         }
     }
 
@@ -947,18 +1003,21 @@ class AsistenteViewModel(
                     _navigationEvents.tryEmit(action.destination)
                 }
                 else -> if (!action.requiresConfirmation) {
-                    val replyText = executeReadOnlyAction(action, currencySymbol)
-                    val suggestions = when (action) {
-                        is AutomaticAction.ConversationalReply -> action.quickSuggestions
-                        is AutomaticAction.Unrecognized -> action.quickSuggestions
-                        else -> emptyList()
+                    val res = executeRichReadOnlyAction(action, currencySymbol)
+                    res.followUpState?.let { _pendingConversation.value = it }
+                    val suggestions = res.quickSuggestions.ifEmpty {
+                        when (action) {
+                            is AutomaticAction.ConversationalReply -> action.quickSuggestions
+                            is AutomaticAction.Unrecognized -> action.quickSuggestions
+                            else -> emptyList()
+                        }
                     }
-                    val spoken = (action as? AutomaticAction.ConversationalReply)?.spokenText ?: replyText
+                    val spoken = (action as? AutomaticAction.ConversationalReply)?.spokenText ?: res.spokenText
                     appendMessage(
                         AutomaticChatMessage(
                             isUser = false,
                             mode = AutomaticMode.DICTIONARY,
-                            text = replyText,
+                            text = res.text,
                             codeSnippet = action.codeSnippet,
                             action = action,
                             executionStatus = ActionExecutionStatus.NONE,
@@ -967,7 +1026,8 @@ class AsistenteViewModel(
                             quickSuggestions = suggestions,
                         )
                     )
-                    speakIfEnabled(spoken, expectsReply = action is AutomaticAction.ConversationalReply && fromVoice)
+                    val expectsFollowUp = action is AutomaticAction.ConversationalReply || res.followUpState != null
+                    speakIfEnabled(spoken, expectsReply = expectsFollowUp && fromVoice && _autoListenAfterSpeech.value)
                 } else {
                     emitWriteActionMessage(action, AutomaticMode.DICTIONARY, currencySymbol, fromVoice, emptyList())
                 }
@@ -1105,6 +1165,9 @@ class AsistenteViewModel(
         }
 
         val combinedNotes = mutableListOf<String>()
+        val combinedSpokenNotes = mutableListOf<String>()
+        val combinedSuggestions = mutableListOf<String>()
+        var pendingFollowUp: PendingConversation? = null
         var lastWriteAction: AutomaticAction? = null
 
         for (rawAction in actions) {
@@ -1138,13 +1201,20 @@ class AsistenteViewModel(
                 }
                 !action.requiresConfirmation -> {
                     steps += AgentTraceStep(action.codeSnippet, "Ejecutado en modo lectura")
-                    combinedNotes += executeReadOnlyAction(action, currencySymbol)
+                    val richRes = executeRichReadOnlyAction(action, currencySymbol)
+                    combinedNotes += richRes.text
+                    combinedSpokenNotes += richRes.spokenText
+                    combinedSuggestions += richRes.quickSuggestions
+                    if (richRes.followUpState != null) {
+                        pendingFollowUp = richRes.followUpState
+                    }
                 }
                 _autoExecute.value -> {
                     val res = executeWriteAction(action)
                     val okText = res.getOrElse { "Error: ${it.message}" }
                     steps += AgentTraceStep(action.codeSnippet, okText)
                     combinedNotes += "• ${action.summaryTitle}: $okText"
+                    combinedSpokenNotes += okText
                 }
                 else -> {
                     steps += AgentTraceStep(action.codeSnippet, "Esperando aprobación para escribir en base local")
@@ -1158,7 +1228,7 @@ class AsistenteViewModel(
         val spokenText = if (lastWriteAction != null) {
             buildPendingSpokenPrompt(lastWriteAction)
         } else {
-            combinedNotes.joinToString(". ")
+            combinedSpokenNotes.joinToString(". ")
         }
 
         val msg = AutomaticChatMessage(
@@ -1176,6 +1246,7 @@ class AsistenteViewModel(
             agentSteps = steps,
             spokenText = spokenText,
             actionChipLabel = lastWriteAction?.summaryTitle ?: "Modo Agéntico",
+            quickSuggestions = combinedSuggestions.distinct(),
         )
         appendMessage(msg)
 
@@ -1183,11 +1254,14 @@ class AsistenteViewModel(
             _pendingConversation.value = PendingConversation.ConfirmingAction(msg.id)
             speakIfEnabled(spokenText, expectsReply = fromVoice && _autoListenAfterSpeech.value)
         } else {
+            if (pendingFollowUp != null) {
+                _pendingConversation.value = pendingFollowUp
+            }
             val firstWrite = actions.firstOrNull { it.requiresConfirmation }
             val keepListening = fromVoice && _autoListenAfterSpeech.value
             val finalSpoken = if (_autoExecute.value && firstWrite != null) {
                 buildPostWriteSpokenMessage(firstWrite, combinedNotes.joinToString(". "))
-            } else if (keepListening && spokenText.isNotBlank()) {
+            } else if (keepListening && spokenText.isNotBlank() && !spokenText.trimEnd().endsWith("?")) {
                 "$spokenText. ¿En qué más te puedo ayudar?"
             } else {
                 spokenText
@@ -1866,10 +1940,101 @@ class AsistenteViewModel(
         }
     }
 
-    private suspend fun buildSalesStatsReport(
+    private data class ReadOnlyQueryResult(
+        val text: String,
+        val spokenText: String = text,
+        val quickSuggestions: List<String> = emptyList(),
+        val followUpState: PendingConversation? = null,
+    )
+
+    private data class SalesDayBreakdown(
+        val totalMoneyMinor: Long,
+        val totalUnits: Int,
+        val productCounts: Map<String, Int>,
+        val directIncomeNotes: List<Pair<String, Long>>,
+    )
+
+    private suspend fun executeRichReadOnlyAction(
+        action: AutomaticAction,
+        currencySymbol: String,
+    ): ReadOnlyQueryResult = when (action) {
+        is AutomaticAction.QuerySalesStats -> buildSalesStatsRichReport(action, currencySymbol)
+        else -> {
+            val plain = executeReadOnlyAction(action, currencySymbol)
+            ReadOnlyQueryResult(text = plain)
+        }
+    }
+
+    private fun computeSalesDayBreakdown(
+        targetDate: LocalDate,
+        saleMovements: List<StockMovement>,
+        txs: List<Transaction>,
+        tz: TimeZone,
+    ): SalesDayBreakdown {
+        fun movementDate(m: StockMovement): LocalDate =
+            Instant.fromEpochMilliseconds(m.createdAtEpochMs).toLocalDateTime(tz).date
+
+        val dayMoves = saleMovements.filter { movementDate(it) == targetDate }
+        val dayIncomes = txs.filter { it.date == targetDate && it.type == TransactionType.INCOME }
+
+        val productCounts = linkedMapOf<String, Int>()
+        dayMoves.forEach { mov ->
+            val qty = abs(mov.quantityDelta)
+            if (qty > 0) {
+                productCounts[mov.productName] = (productCounts[mov.productName] ?: 0) + qty
+            }
+        }
+
+        // Extraer productos vendidos desde VentaProductosScreen ("Venta: Producto (x2), ...")
+        val itemPattern = Regex("""([^,:]+?)\s*\(x(\d+)\)""")
+        val directNotes = mutableListOf<Pair<String, Long>>()
+
+        dayIncomes.forEach { tx ->
+            val note = tx.note.trim()
+            val isAiDuplicate = note.startsWith("Venta IA:", ignoreCase = true) ||
+                note.startsWith("Venta Carrito IA:", ignoreCase = true)
+            if (!isAiDuplicate) {
+                val isItemizedVenta = note.startsWith("Venta:", ignoreCase = true) ||
+                    note.startsWith("Factura ", ignoreCase = true)
+                val body = note.substringAfter(":", "").trim()
+                val parsedItems = if (isItemizedVenta && body.isNotBlank()) {
+                    itemPattern.findAll(body).toList()
+                } else {
+                    emptyList()
+                }
+                if (parsedItems.isNotEmpty()) {
+                    parsedItems.forEach { m ->
+                        val name = m.groupValues[1].trim()
+                        val qty = m.groupValues[2].toIntOrNull() ?: 0
+                        if (name.isNotBlank() && qty > 0) {
+                            productCounts[name] = (productCounts[name] ?: 0) + qty
+                        }
+                    }
+                } else if (tx.amount.amountMinor > 0L) {
+                    directNotes += note.ifBlank { "Venta / cobro en Caja" } to tx.amount.amountMinor
+                }
+            }
+        }
+
+        val cajaIncomeMinor = dayIncomes.sumOf { it.amount.amountMinor }
+        val nonAiMovsMinor = dayMoves
+            .filterNot { it.reason.contains("Cresci Automatic", ignoreCase = true) }
+            .sumOf { abs(it.quantityDelta).toLong() * it.unitPriceMinor }
+        val totalMoneyMinor = cajaIncomeMinor + nonAiMovsMinor
+        val totalUnits = productCounts.values.sum()
+
+        return SalesDayBreakdown(
+            totalMoneyMinor = totalMoneyMinor,
+            totalUnits = totalUnits,
+            productCounts = productCounts,
+            directIncomeNotes = directNotes,
+        )
+    }
+
+    private suspend fun buildSalesStatsRichReport(
         query: AutomaticAction.QuerySalesStats,
         currencySymbol: String,
-    ): String {
+    ): ReadOnlyQueryResult {
         val tz = TimeZone.currentSystemDefault()
         val today = Clock.System.now().toLocalDateTime(tz).date
         val movements = stockMovementRepository.observeAll(businessId).first()
@@ -1879,58 +2044,99 @@ class AsistenteViewModel(
         fun movementDate(m: StockMovement): LocalDate =
             Instant.fromEpochMilliseconds(m.createdAtEpochMs).toLocalDateTime(tz).date
 
-        val todaySales = saleMovements.filter { movementDate(it) == today }
-        val todayUnits = todaySales.sumOf { abs(it.quantityDelta) }
-        val todayRevenueMinor = todaySales.sumOf { abs(it.quantityDelta).toLong() * it.unitPriceMinor }
-
-        val allTimeUnits = saleMovements.sumOf { abs(it.quantityDelta) }
-        val allTimeRevenueMinor = saleMovements.sumOf { abs(it.quantityDelta).toLong() * it.unitPriceMinor }
-
         return when (query.scope) {
-            SalesQueryScope.TODAY -> {
-                val todayIncomes = txs.filter { it.date == today && it.type == TransactionType.INCOME }
-                val todayCajaIncomeMinor = todayIncomes.sumOf { it.amount.amountMinor }
-                if (todayUnits == 0 && todayIncomes.isEmpty()) {
-                    buildString {
-                        append("Hoy aún no has registrado ventas de productos.")
-                        if (allTimeUnits > 0) {
-                            append(" En el historial acumulado llevas $allTimeUnits unidades vendidas (${formatMoney(allTimeRevenueMinor, currencySymbol)}).")
+            SalesQueryScope.TODAY,
+            SalesQueryScope.BY_DATE -> {
+                val targetDate = query.targetDate ?: today
+                val isToday = targetDate == today
+                val dateLabel = if (isToday) "hoy (${formatDateDisplay(targetDate)})" else "el ${formatDateDisplay(targetDate)}"
+                val breakdown = computeSalesDayBreakdown(targetDate, saleMovements, txs, tz)
+
+                if (breakdown.totalMoneyMinor == 0L && breakdown.totalUnits == 0) {
+                    val emptyMsg = if (isToday) {
+                        "Hoy (${formatDateDisplay(targetDate)}) aún no registras ventas (${formatMoney(0L, currencySymbol)})."
+                    } else {
+                        "El día ${formatDateDisplay(targetDate)} no tiene ventas registradas (${formatMoney(0L, currencySymbol)})."
+                    }
+                    return ReadOnlyQueryResult(
+                        text = emptyMsg,
+                        spokenText = emptyMsg,
+                        quickSuggestions = listOf("Total histórico", "Resumen de caja", "Agrega 2 cocas al carrito"),
+                    )
+                }
+
+                val totalMoneyStr = formatMoney(breakdown.totalMoneyMinor, currencySymbol)
+                if (!query.showProductDetails) {
+                    // Pregunta de monto total ("ventas totales de hoy", "cuánto vendimos hoy / el 29/11/26")
+                    val text = buildString {
+                        append("Total vendido $dateLabel: $totalMoneyStr")
+                        if (breakdown.totalUnits > 0) {
+                            append(" (${breakdown.totalUnits} producto${if (breakdown.totalUnits == 1) "" else "s"}).")
+                        } else {
+                            append(".")
+                        }
+                        if (breakdown.productCounts.isNotEmpty() || breakdown.directIncomeNotes.isNotEmpty()) {
+                            append("\n\n¿Quieres saber qué productos fueron los que vendimos ${if (isToday) "hoy" else "ese día"}?")
                         }
                     }
-                } else {
-                    val grouped = todaySales
-                        .groupBy { it.productName }
-                        .mapValues { (_, list) -> list.sumOf { abs(it.quantityDelta) } }
-                        .entries
-                        .sortedByDescending { it.value }
-                    buildString {
-                        appendLine("Ventas de productos hoy ($todayUnits unidades • ${formatMoney(todayRevenueMinor, currencySymbol)}):")
-                        if (grouped.isNotEmpty()) {
-                            grouped.take(6).forEach { (name, qty) ->
-                                appendLine("• $name: $qty unidad${if (qty == 1) "" else "es"}")
-                            }
-                            if (grouped.size > 6) {
-                                appendLine("...y ${grouped.size - 6} productos más.")
-                            }
-                        } else {
-                            appendLine("• Ingresos directos en caja hoy: ${formatMoney(todayCajaIncomeMinor, currencySymbol)} (${todayIncomes.size} cobros)")
+                    val spoken = buildString {
+                        append(if (isToday) "Hoy vendimos un total de $totalMoneyStr." else "El ${formatDateDisplay(targetDate)} vendimos un total de $totalMoneyStr.")
+                        if (breakdown.productCounts.isNotEmpty() || breakdown.directIncomeNotes.isNotEmpty()) {
+                            append(" ¿Quieres saber qué productos fueron los que vendimos ${if (isToday) "hoy" else "ese día"}?")
                         }
-                        if (allTimeUnits > todayUnits) {
-                            append("Total acumulado histórico: $allTimeUnits unidades vendidas.")
+                    }
+                    val hasDetails = breakdown.productCounts.isNotEmpty() || breakdown.directIncomeNotes.isNotEmpty()
+                    return ReadOnlyQueryResult(
+                        text = text,
+                        spokenText = spoken,
+                        quickSuggestions = if (hasDetails) {
+                            listOf("Sí, qué productos vendimos", "Total histórico", "Resumen de caja")
+                        } else {
+                            listOf("Total histórico", "Resumen de caja")
+                        },
+                        followUpState = if (hasDetails) PendingConversation.SalesProductsFollowUp(targetDate) else null,
+                    )
+                } else {
+                    // Pregunta con detalle de productos ("el día 29/11/26 qué vendimos", "qué productos vendimos hoy")
+                    val ranked = breakdown.productCounts.entries.sortedByDescending { it.value }
+                    val text = buildString {
+                        appendLine("Ventas $dateLabel • Total $totalMoneyStr (${breakdown.totalUnits} uds):")
+                        ranked.take(10).forEach { (name, qty) ->
+                            appendLine("• $name: $qty unidad${if (qty == 1) "" else "es"}")
+                        }
+                        if (ranked.size > 10) {
+                            appendLine("...y ${ranked.size - 10} productos más.")
+                        }
+                        breakdown.directIncomeNotes.take(4).forEach { (note, amt) ->
+                            appendLine("• $note: ${formatMoney(amt, currencySymbol)}")
                         }
                     }.trim()
+                    val spokenItems = ranked.take(5).joinToString(", ") { "${it.value} ${it.key}" }
+                    val spoken = if (spokenItems.isNotBlank()) {
+                        "${if (isToday) "Hoy" else "El ${formatDateDisplay(targetDate)}"} vendimos un total de $totalMoneyStr: $spokenItems."
+                    } else {
+                        "${if (isToday) "Hoy" else "El ${formatDateDisplay(targetDate)}"} registramos $totalMoneyStr en caja."
+                    }
+                    return ReadOnlyQueryResult(
+                        text = text,
+                        spokenText = spoken,
+                        quickSuggestions = listOf("Total histórico", "Producto más vendido", "Stock bajo"),
+                    )
                 }
             }
 
             SalesQueryScope.ALL_TIME -> {
-                val totalIncomeTxs = txs.filter { it.type == TransactionType.INCOME }
-                val totalCajaIncomeMinor = totalIncomeTxs.sumOf { it.amount.amountMinor }
-                if (allTimeUnits == 0) {
-                    if (totalIncomeTxs.isEmpty()) {
-                        "Aún no hay ventas de productos registradas en tu historial."
-                    } else {
-                        "No hay salidas detalladas por producto aún, pero en Caja acumulas ${totalIncomeTxs.size} ingresos por ${formatMoney(totalCajaIncomeMinor, currencySymbol)}."
-                    }
+                val allIncomeTxs = txs.filter { it.type == TransactionType.INCOME }
+                val totalCajaIncomeMinor = allIncomeTxs.sumOf { it.amount.amountMinor }
+                val nonAiMovsMinor = saleMovements
+                    .filterNot { it.reason.contains("Cresci Automatic", ignoreCase = true) }
+                    .sumOf { abs(it.quantityDelta).toLong() * it.unitPriceMinor }
+                val totalMoneyMinor = totalCajaIncomeMinor + nonAiMovsMinor
+                val allTimeUnits = saleMovements.sumOf { abs(it.quantityDelta) }
+                val todayBreakdown = computeSalesDayBreakdown(today, saleMovements, txs, tz)
+
+                val text = if (totalMoneyMinor == 0L && allTimeUnits == 0) {
+                    "Aún no hay ventas registradas en tu historial."
                 } else {
                     val byProduct = saleMovements
                         .groupBy { it.productName }
@@ -1938,18 +2144,25 @@ class AsistenteViewModel(
                         .entries
                         .sortedByDescending { it.value }
                     buildString {
-                        appendLine("Total de productos vendidos por todo: $allTimeUnits unidades (${formatMoney(allTimeRevenueMinor, currencySymbol)}) en ${saleMovements.size} ventas.")
-                        appendLine("• Hoy llevas: $todayUnits unidad${if (todayUnits == 1) "" else "es"} (${formatMoney(todayRevenueMinor, currencySymbol)})")
-                        appendLine("Top productos vendidos:")
-                        byProduct.take(5).forEach { (name, qty) ->
-                            appendLine("• $name: $qty uds")
+                        appendLine("Total acumulado vendido por todo: ${formatMoney(totalMoneyMinor, currencySymbol)} ($allTimeUnits unidades en inventario).")
+                        appendLine("• Hoy (${formatDateDisplay(today)}): ${formatMoney(todayBreakdown.totalMoneyMinor, currencySymbol)} (${todayBreakdown.totalUnits} uds)")
+                        if (byProduct.isNotEmpty()) {
+                            appendLine("Top productos vendidos:")
+                            byProduct.take(5).forEach { (name, qty) ->
+                                appendLine("• $name: $qty uds")
+                            }
                         }
                     }.trim()
                 }
+                return ReadOnlyQueryResult(
+                    text = text,
+                    spokenText = "En total por todo llevas ${formatMoney(totalMoneyMinor, currencySymbol)} vendidos, con $allTimeUnits unidades registradas.",
+                    quickSuggestions = listOf("Ventas totales de hoy", "¿Qué productos vendimos hoy?", "Producto más vendido"),
+                )
             }
 
             SalesQueryScope.TOP_PRODUCTS -> {
-                if (saleMovements.isEmpty()) {
+                val text = if (saleMovements.isEmpty()) {
                     "Aún no tengo suficientes ventas registradas para calcular los productos más vendidos."
                 } else {
                     val ranked = saleMovements
@@ -1967,11 +2180,12 @@ class AsistenteViewModel(
                         }
                     }.trim()
                 }
+                return ReadOnlyQueryResult(text = text)
             }
 
             SalesQueryScope.BY_PRODUCT -> {
                 val prod = query.matchedProduct
-                if (prod == null) {
+                val text = if (prod == null) {
                     "No encontré ese producto en tu inventario."
                 } else {
                     val prodSales = saleMovements.filter {
@@ -1982,9 +2196,15 @@ class AsistenteViewModel(
                     val prodRev = prodSales.sumOf { abs(it.quantityDelta).toLong() * it.unitPriceMinor }
                     "De ${prod.name} has vendido $prodToday hoy y $prodTotal unidades en total (${formatMoney(prodRev, currencySymbol)}). Actualmente quedan ${prod.stock} ${prod.unit} en inventario."
                 }
+                return ReadOnlyQueryResult(text = text)
             }
         }
     }
+
+    private suspend fun buildSalesStatsReport(
+        query: AutomaticAction.QuerySalesStats,
+        currencySymbol: String,
+    ): String = buildSalesStatsRichReport(query, currencySymbol).text
 
     private suspend fun buildInventorySummaryReport(
         query: AutomaticAction.QueryInventorySummary,

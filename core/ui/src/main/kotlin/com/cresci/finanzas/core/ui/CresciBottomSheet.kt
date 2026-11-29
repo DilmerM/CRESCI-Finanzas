@@ -3,6 +3,7 @@ package com.cresci.finanzas.core.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Spacer
@@ -37,6 +38,7 @@ private val SheetNavy = Color(0xFF0B3D63)
 fun CresciModalBottomSheet(
     onDismiss: () -> Unit,
     scrollable: Boolean = true,
+    overlay: @Composable BoxScope.() -> Unit = {},
     content: @Composable ColumnScope.(dismissSmoothly: () -> Unit) -> Unit,
 ) {
     var isClosing by remember { mutableStateOf(false) }
@@ -91,12 +93,15 @@ fun CresciModalBottomSheet(
             baseModifier
         }
 
-        Column(
-            modifier = scrollModifier.padding(horizontal = 22.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            content(dismissSmoothly)
-            Spacer(modifier = Modifier.height(6.dp))
+        Box(modifier = Modifier.fillMaxWidth()) {
+            Column(
+                modifier = scrollModifier.padding(horizontal = 22.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                content(dismissSmoothly)
+                Spacer(modifier = Modifier.height(6.dp))
+            }
+            overlay()
         }
     }
 }

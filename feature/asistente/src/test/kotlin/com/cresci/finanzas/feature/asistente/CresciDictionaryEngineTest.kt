@@ -5,6 +5,7 @@ import com.cresci.finanzas.core.model.InventoryProduct
 import com.cresci.finanzas.core.model.Money
 import com.cresci.finanzas.core.model.StockMovementType
 import com.cresci.finanzas.core.model.TransactionType
+import kotlinx.datetime.LocalDate
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -395,5 +396,38 @@ class CresciDictionaryEngineTest {
         )
         assertTrue(navFiados is AutomaticAction.NavigateToScreen)
         assertEquals(AgentScreenDestination.FIADOS, (navFiados as AutomaticAction.NavigateToScreen).destination)
+
+        val totalSalesToday = CresciDictionaryEngine.parseSingleCommand(
+            rawText = "Ventas totales de hoy",
+            products = sampleProducts,
+            customers = emptyList(),
+            customRules = emptyList(),
+            currencySymbol = "L.",
+        )
+        assertTrue(totalSalesToday is AutomaticAction.QuerySalesStats)
+        val totalTodayQuery = totalSalesToday as AutomaticAction.QuerySalesStats
+        assertEquals(SalesQueryScope.TODAY, totalTodayQuery.scope)
+        assertFalse(totalTodayQuery.showProductDetails)
+
+        val dateQuery = CresciDictionaryEngine.parseSingleCommand(
+            rawText = "El día 29/11/26 qué vendimos",
+            products = sampleProducts,
+            customers = emptyList(),
+            customRules = emptyList(),
+            currencySymbol = "L.",
+        )
+        assertTrue(dateQuery is AutomaticAction.QuerySalesStats)
+        val dateStats = dateQuery as AutomaticAction.QuerySalesStats
+        assertEquals(LocalDate(2026, 11, 29), dateStats.targetDate)
+        assertTrue(dateStats.showProductDetails)
+
+        assertEquals(
+            LocalDate(2026, 11, 15),
+            CresciDictionaryEngine.extractQueryDate("Ventas del 15 de noviembre de 2026", LocalDate(2026, 11, 29)),
+        )
+        assertEquals(
+            LocalDate(2026, 11, 28),
+            CresciDictionaryEngine.extractQueryDate("¿Qué vendimos ayer?", LocalDate(2026, 11, 29)),
+        )
     }
 }

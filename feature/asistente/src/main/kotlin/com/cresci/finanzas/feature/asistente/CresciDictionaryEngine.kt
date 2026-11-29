@@ -9,6 +9,12 @@ import java.text.Normalizer
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToLong
+import kotlinx.datetime.Clock
+import kotlinx.datetime.DateTimeUnit
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.minus
+import kotlinx.datetime.toLocalDateTime
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -37,6 +43,7 @@ data class DictionaryDefinitionItem(
 
 enum class SalesQueryScope {
     TODAY,
+    BY_DATE,
     ALL_TIME,
     TOP_PRODUCTS,
     BY_PRODUCT,
@@ -246,23 +253,28 @@ sealed interface AutomaticAction {
 
     data class QuerySalesStats(
         val scope: SalesQueryScope,
+        val targetDate: LocalDate? = null,
+        val showProductDetails: Boolean = true,
         val productQuery: String? = null,
         val matchedProduct: InventoryProduct? = null,
         override val codeSnippet: String = when (scope) {
             SalesQueryScope.TODAY -> "cresci.ventas.hoy()"
+            SalesQueryScope.BY_DATE -> "cresci.ventas.fecha(\"${targetDate ?: ""}\")"
             SalesQueryScope.ALL_TIME -> "cresci.ventas.totalHistorico()"
             SalesQueryScope.TOP_PRODUCTS -> "cresci.ventas.masVendidos()"
             SalesQueryScope.BY_PRODUCT -> "cresci.ventas.producto(\"${matchedProduct?.name ?: productQuery.orEmpty()}\")"
         },
         override val summaryTitle: String = when (scope) {
-            SalesQueryScope.TODAY -> "Productos Vendidos Hoy"
-            SalesQueryScope.ALL_TIME -> "Total de Productos Vendidos"
+            SalesQueryScope.TODAY -> "Ventas de Hoy"
+            SalesQueryScope.BY_DATE -> "Ventas del ${targetDate ?: "Día"}"
+            SalesQueryScope.ALL_TIME -> "Total de Ventas"
             SalesQueryScope.TOP_PRODUCTS -> "Productos Más Vendidos"
             SalesQueryScope.BY_PRODUCT -> "Ventas de ${matchedProduct?.name ?: productQuery ?: "Producto"}"
         },
         override val summaryDetail: String = when (scope) {
-            SalesQueryScope.TODAY -> "Unidades y monto vendido el día de hoy"
-            SalesQueryScope.ALL_TIME -> "Conteo acumulado de productos vendidos"
+            SalesQueryScope.TODAY -> "Total vendido y detalle del día de hoy"
+            SalesQueryScope.BY_DATE -> "Filtro de ventas por fecha"
+            SalesQueryScope.ALL_TIME -> "Conteo y total acumulado de ventas"
             SalesQueryScope.TOP_PRODUCTS -> "Ranking de productos con mayor salida"
             SalesQueryScope.BY_PRODUCT -> "Detalle de ventas del producto"
         },
@@ -1260,10 +1272,68 @@ object CresciDictionaryEngine {
             "cuando", "como va", "como esta", "como estan", "dime", "decime", "me puedes decir",
             "puedes decirme", "quiero saber", "necesito saber", "muestrame", "ensenane",
             "revisa", "consulta", "ver ", "lista", "resumen", "reporte", "estadistica",
-            "informe", "balance", "total de", "en total", "por todo",
+            "informe", "balance", "total de", "totales", "en total", "por todo",
         )
         return questionTokens.any { norm.contains(it) } ||
             Regex("""^(?:que|hay|tengo|llevo)\b""").containsMatchIn(norm)
+    }
+
+    private val spanishMonths = mapOf(
+        "enero" to 1, "ene" to 1,
+        "febrero" to 2, "feb" to 2,
+        "marzo" to 3, "mar" to 3,
+        "abril" to 4, "abr" to 4,
+        "mayo" to 5, "may" to 5,
+        "junio" to 6, "jun" to 6,
+        "julio" to 7, "jul" to 7,
+        "agosto" to 8, "ago" to 8,
+        "septiembre" to 9, "setiembre" to 9, "sep" to 9, "sept" to 9,
+        "octubre" to 10, "oct" to 10,
+        "noviembre" to 11, "nov" to 11,
+        "diciembre" to 12, "dic" to 12,
+    )
+
+    fun extractQueryDate(
+        rawOrNorm: String,
+        today: LocalDate = Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).date,
+    ): LocalDate? {
+        val norm = normalize(rawOrNorm)
+
+        // 1. Formato numérico dd/MM/yy, dd/MM/yyyy, dd-MM-yy, dd-MM-yyyy
+        val numericMatch = Regex("""\b(\d{1,2})[/\-](\d{1,2})[/\-](\d{2,4})\b""").find(norm)
+        if (numericMatch != null) {
+            val day = numericMatch.groupValues[1].toIntOrNull()
+            val month = numericMatch.groupValues[2].toIntOrNull()
+            val rawYear = numericMatch.groupValues[3].toIntOrNull()
+            if (day != null && month != null && rawYear != null) {
+                val year = if (rawYear < 100) 2000 + rawYear else rawYear
+                return runCatching { LocalDate(year, month, day) }.getOrNull()
+            }
+        }
+
+        // 2. Formato hablado "29 de noviembre" o "29 de noviembre de 2026"
+        val spokenMatch = Regex("""\b(\d{1,2})\s+de\s+([a-z]+)(?:\s+(?:de|del)\s+(\d{2,4}))?\b""").find(norm)
+        if (spokenMatch != null) {
+            val day = spokenMatch.groupValues[1].toIntOrNull()
+            val month = spanishMonths[spokenMatch.groupValues[2]]
+            val rawYear = spokenMatch.groupValues[3].toIntOrNull()
+            if (day != null && month != null) {
+                val year = when {
+                    rawYear == null -> today.year
+                    rawYear < 100 -> 2000 + rawYear
+                    else -> rawYear
+                }
+                return runCatching { LocalDate(year, month, day) }.getOrNull()
+            }
+        }
+
+        // 3. Fechas relativas
+        return when {
+            Regex("""\b(?:antier|anteayer)\b""").containsMatchIn(norm) -> today.minus(2, DateTimeUnit.DAY)
+            Regex("""\bayer\b""").containsMatchIn(norm) -> today.minus(1, DateTimeUnit.DAY)
+            Regex("""\b(?:hoy|el dia de hoy)\b""").containsMatchIn(norm) -> today
+            else -> null
+        }
     }
 
     private fun parseAnalyticalOrConversationalQuery(
@@ -1349,44 +1419,70 @@ object CresciDictionaryEngine {
             return AutomaticAction.QueryLowStock()
         }
 
-        // 2.6 Preguntas de productos vendidos (hoy, en total por todo, más vendido o por producto)
+        // 2.6 Preguntas de ventas y productos vendidos (hoy, por fecha específica ej. 29/11/26, en total o por producto)
+        val today = Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).date
+        val parsedDate = extractQueryDate(cleanNorm, today)
         val hasQuestionCue = isQuestionOrReadCue(cleanNorm) || isQuestionOrReadCue(norm)
         val mentionsSoldParticiple = listOf(
-            "vendido", "vendida", "he vendido", "llevo vendido", "se ha vendido", "se han vendido",
-            "productos vend", "mas vend", "mejor vend", "menos vend", "top venta", "total de ventas",
-            "ventas de hoy", "ventas del dia", "cuantas ventas", "cuanto vend",
+            "vendido", "vendida", "vendimos", "vendieron", "he vendido", "llevo vendido",
+            "se ha vendido", "se han vendido", "productos vend", "mas vend", "mejor vend",
+            "menos vend", "top venta", "total de ventas", "ventas totales", "ventas de ",
+            "ventas del ", "ventas hoy", "ventas de hoy", "ventas del dia", "cuantas ventas",
+            "cuanto vend", "que vend",
         ).any { cleanNorm.contains(it) }
-        val asksAboutSalesVerb = hasQuestionCue && (cleanNorm.contains("vendi") || cleanNorm.contains("vendio") || cleanNorm.contains("venta"))
+        val asksAboutSalesVerb = (hasQuestionCue || parsedDate != null) &&
+            (cleanNorm.contains("vendi") || cleanNorm.contains("vendio") || cleanNorm.contains("venta"))
         if ((mentionsSoldParticiple || asksAboutSalesVerb) && !isFiadoIntentText(cleanNorm)) {
-            // Evitar robar un comando imperativo directo como "Vendi 3 cocas" cuando no hay palabras de pregunta
-            val isPlainSaleOrder = !hasQuestionCue && !mentionsSoldParticiple &&
+            // Evitar robar un comando imperativo directo como "Vendi 3 cocas" cuando no hay palabras de pregunta ni fecha
+            val isPlainSaleOrder = !hasQuestionCue && parsedDate == null && !mentionsSoldParticiple &&
                 hasNumberOrSpokenNumber(cleanNorm) && findBestProduct(cleanNorm, products, customRules) != null
             if (!isPlainSaleOrder) {
-                val scope = when {
+                val asksProductDetails = listOf(
+                    "que vend", "que product", "cuales product", "cuantos product",
+                    "productos vend", "lista", "detalle", "articulos vend", "vendieron",
+                ).any { cleanNorm.contains(it) }
+
+                when {
                     cleanNorm.contains("mas vend") || cleanNorm.contains("mejor vend") ||
                         cleanNorm.contains("top") || cleanNorm.contains("estrella") || cleanNorm.contains("popular") ->
-                        SalesQueryScope.TOP_PRODUCTS
+                        return AutomaticAction.QuerySalesStats(scope = SalesQueryScope.TOP_PRODUCTS)
+
+                    parsedDate != null -> {
+                        val scope = if (parsedDate == today) SalesQueryScope.TODAY else SalesQueryScope.BY_DATE
+                        return AutomaticAction.QuerySalesStats(
+                            scope = scope,
+                            targetDate = parsedDate,
+                            showProductDetails = asksProductDetails,
+                        )
+                    }
 
                     cleanNorm.contains("por todo") || cleanNorm.contains("en total") ||
                         cleanNorm.contains("todo el tiempo") || cleanNorm.contains("siempre") ||
                         cleanNorm.contains("historico") || cleanNorm.contains("acumulado") ||
-                        (cleanNorm.contains("total") && !cleanNorm.contains("hoy")) ->
-                        SalesQueryScope.ALL_TIME
+                        ((cleanNorm.contains("total") || cleanNorm.contains("totales")) && !cleanNorm.contains("hoy")) ->
+                        return AutomaticAction.QuerySalesStats(
+                            scope = SalesQueryScope.ALL_TIME,
+                            showProductDetails = asksProductDetails,
+                        )
 
                     else -> {
-                        val mentionsGenericProducts = cleanNorm.contains("producto") || cleanNorm.contains("todo")
+                        val mentionsGenericProducts = cleanNorm.contains("producto") || cleanNorm.contains("todo") || cleanNorm.contains("totales")
                         val prodMatch = if (!mentionsGenericProducts) findBestProduct(cleanNorm, products, customRules) else null
                         if (prodMatch != null) {
                             return AutomaticAction.QuerySalesStats(
                                 scope = SalesQueryScope.BY_PRODUCT,
                                 productQuery = prodMatch.first.name,
                                 matchedProduct = prodMatch.first,
+                                showProductDetails = true,
                             )
                         }
-                        SalesQueryScope.TODAY
+                        return AutomaticAction.QuerySalesStats(
+                            scope = SalesQueryScope.TODAY,
+                            targetDate = today,
+                            showProductDetails = asksProductDetails,
+                        )
                     }
                 }
-                return AutomaticAction.QuerySalesStats(scope = scope)
             }
         }
 
