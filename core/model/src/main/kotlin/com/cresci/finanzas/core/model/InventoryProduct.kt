@@ -29,13 +29,18 @@ data class InventoryProduct(
     val id: String = UuidV7.generate(),
     val businessId: String = "demo-business",
     val name: String,
+    val description: String = "",
+    val sku: String = "",
+    val category: String = "General",
     val stock: Int,
     val minStock: Int = 0,
+    val costPrice: Money = Money(0L),
     val unitPrice: Money,
     val unit: String,
     val supplier: String? = null,
     val imagePaths: List<String> = emptyList(),
     val storageMode: ProductStorageMode = ProductStorageMode.LOCAL_ONLY,
+    val isArchived: Boolean = false,
     val createdAtEpochMs: Long = 0L,
 ) {
     /** Ruta de la imagen principal (portada) que se muestra en listados y venta rápida. */

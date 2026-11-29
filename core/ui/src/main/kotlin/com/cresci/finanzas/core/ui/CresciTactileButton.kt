@@ -11,10 +11,12 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -28,10 +30,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -125,7 +131,31 @@ fun rememberTactilePressState(
 }
 
 /**
- * Botón táctil 3D oficial de CRESCI con base extruida, borde superior traslúcido
+ * Paleta oficial de botones táctiles 3D de CRESCI (idéntica a los botones de Caja).
+ */
+object CresciTactileDefaults {
+    val GreenGradient = listOf(Color(0xFF38C158), Color(0xFF2CA547))
+    val GreenExtrusion = Color(0xFF1E7E34)
+
+    val RedGradient = listOf(Color(0xFFEF5350), Color(0xFFE53935))
+    val RedExtrusion = Color(0xFFB71C1C)
+
+    val NavyGradient = listOf(Color(0xFF1E6F9F), Color(0xFF0D4671))
+    val NavyExtrusion = Color(0xFF082E4D)
+
+    val AmberGradient = listOf(Color(0xFFFFA726), Color(0xFFF57F17))
+    val AmberExtrusion = Color(0xFFE65100)
+
+    val TealGradient = listOf(Color(0xFF26A69A), Color(0xFF00796B))
+    val TealExtrusion = Color(0xFF004D40)
+
+    val NeutralGradient = listOf(Color(0xFFF1F5F9), Color(0xFFE2E8F0))
+    val NeutralExtrusion = Color(0xFFCBD5E1)
+    val NeutralText = Color(0xFF0B3D63)
+}
+
+/**
+ * Botón táctil 3D oficial de CRESCI con base extruida
  * y hundimiento físico inmediato por resorte al presionarse.
  */
 @Composable
@@ -134,31 +164,44 @@ fun CresciTactileButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
-    surfaceGradient: List<Color> = listOf(Color(0xFF38C158), Color(0xFF2CA547)),
-    extrusionColor: Color = Color(0xFF1E7E34),
-    borderColor: Color = Color.White.copy(alpha = 0.32f),
+    surfaceGradient: List<Color> = CresciTactileDefaults.GreenGradient,
+    extrusionColor: Color = CresciTactileDefaults.GreenExtrusion,
+    borderColor: Color = Color.Transparent,
     textColor: Color = Color.White,
     faceHeight: Dp = 52.dp,
     extrusionDepth: Dp = 5.dp,
     cornerRadius: Dp = 18.dp,
+    fillMaxWidth: Boolean = true,
+    horizontalPadding: Dp = 14.dp,
     content: (@Composable BoxScope.() -> Unit)? = null,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
-    val (touchModifier, pressOffsetY) = rememberTactilePressState(enabled = enabled)
+    val (touchModifier, pressOffsetY) = rememberTactilePressState(
+        enabled = enabled,
+        maxOffset = (extrusionDepth - 1.dp).coerceAtLeast(2.dp),
+    )
 
     val shape = remember(cornerRadius) { RoundedCornerShape(cornerRadius) }
-    val surfaceBrush = remember(surfaceGradient, enabled) {
-        val colors = if (enabled) {
-            surfaceGradient
-        } else {
-            surfaceGradient.map { it.copy(alpha = 0.55f) }
-        }
-        Brush.verticalGradient(colors = colors)
+    val surfaceBrush = remember(surfaceGradient) {
+        Brush.verticalGradient(colors = surfaceGradient)
+    }
+
+    val widthModifier = if (fillMaxWidth) Modifier.fillMaxWidth() else Modifier.width(IntrinsicSize.Max)
+    val borderModifier = if (borderColor != Color.Transparent) {
+        Modifier.border(width = 1.dp, color = borderColor, shape = shape)
+    } else {
+        Modifier
     }
 
     Box(
         modifier = modifier
-            .fillMaxWidth()
+            .then(widthModifier)
+            .graphicsLayer {
+                alpha = if (enabled) 1f else 0.55f
+                if (!enabled) {
+                    compositingStrategy = CompositingStrategy.Offscreen
+                }
+            }
             .then(touchModifier)
             .clickable(
                 interactionSource = interactionSource,
@@ -175,12 +218,12 @@ fun CresciTactileButton(
                 .padding(top = extrusionDepth)
                 .height(faceHeight)
                 .background(
-                    color = if (enabled) extrusionColor else extrusionColor.copy(alpha = 0.55f),
+                    color = extrusionColor,
                     shape = shape,
                 )
         )
 
-        // Cara superior presionable con borde luminoso idéntico a los botones de Caja
+        // Cara superior presionable sin borde superior indeseado
         Box(
             contentAlignment = Alignment.Center,
             modifier = Modifier
@@ -188,11 +231,8 @@ fun CresciTactileButton(
                 .offset { IntOffset(0, pressOffsetY.roundToPx()) }
                 .height(faceHeight)
                 .background(brush = surfaceBrush, shape = shape)
-                .border(
-                    width = 1.dp,
-                    color = borderColor,
-                    shape = shape,
-                )
+                .then(borderModifier)
+                .padding(horizontal = horizontalPadding)
         ) {
             if (content != null) {
                 content()
@@ -203,7 +243,9 @@ fun CresciTactileButton(
                     fontSize = 15.sp,
                     letterSpacing = 0.3.sp,
                     color = textColor,
+                    textAlign = TextAlign.Center,
                     maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
         }

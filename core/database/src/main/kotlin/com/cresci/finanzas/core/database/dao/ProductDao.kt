@@ -31,6 +31,12 @@ interface ProductDao {
     @Query("UPDATE products SET stock = stock - :quantity WHERE id = :productId AND stock >= :quantity")
     suspend fun decrementStock(productId: String, quantity: Int)
 
+    @Query("UPDATE products SET stock = MAX(0, stock + :delta) WHERE id = :productId")
+    suspend fun adjustStock(productId: String, delta: Int)
+
+    @Query("UPDATE products SET isArchived = :archived WHERE id = :productId")
+    suspend fun setArchived(productId: String, archived: Boolean)
+
     @Query("DELETE FROM products WHERE id = :productId")
     suspend fun delete(productId: String)
 }

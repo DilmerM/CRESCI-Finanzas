@@ -2,11 +2,14 @@ package com.cresci.finanzas.core.ui
 
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextFieldColors
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
 import com.cresci.finanzas.core.designsystem.theme.CresciTheme
@@ -26,6 +29,8 @@ fun AmountInputField(
     modifier: Modifier = Modifier,
     label: String = "Monto",
     isError: Boolean = false,
+    shape: Shape = OutlinedTextFieldDefaults.shape,
+    colors: TextFieldColors = OutlinedTextFieldDefaults.colors(),
 ) {
     val activeCurrency by CurrencyConfig.currentCurrencyFlow.collectAsState()
 
@@ -41,6 +46,8 @@ fun AmountInputField(
         label         = { Text(label) },
         isError       = isError,
         singleLine    = true,
+        shape         = shape,
+        colors        = colors,
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
         leadingIcon   = { Text(activeCurrency.symbol) },
         supportingText = if (isError) {

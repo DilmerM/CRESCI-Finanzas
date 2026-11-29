@@ -10,5 +10,7 @@ val databaseModule = module {
     single { get<CresciDatabase>().customerDao() }
     single { get<CresciDatabase>().receivableEntryDao() }
     single { get<CresciDatabase>().productDao() }
+    single { get<CresciDatabase>().stockMovementDao() }
+    single { get<CresciDatabase>().supplierDao() }
     single { get<CresciDatabase>().outboxDao() }
 }

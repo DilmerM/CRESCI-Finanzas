@@ -169,10 +169,14 @@ fun CresciBottomBar(
     onToggleAudioPlayPause: () -> Unit = {},
     skipOutroEmoji: Boolean = false,
     highlightTourPulse: Boolean = false,
+    showNewBadge: Boolean = true,
+    isVoiceListening: Boolean = false,
+    onStopVoiceListening: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     // La cresta verde aparece tanto en Plan Premium como durante la voz de bienvenida.
     val showAssistantWave = isPremium || isAudioIntroMode
+    val isWaveAnimatedMode = if (isPremium) (isAudioIntroMode || isVoiceListening) else true
 
     // ── Animaciones de altura y geometría ──
     val waveContainerHeight by animateDpAsState(
@@ -424,14 +428,17 @@ fun CresciBottomBar(
                                         indication = null,
                                         enabled = showAssistantWave,
                                         onClick = {
-                                            if (isAudioIntroMode) onToggleAudioPlayPause()
-                                            else if (isPremium) onAssistantClick()
+                                            when {
+                                                isAudioIntroMode -> onToggleAudioPlayPause()
+                                                isVoiceListening -> onStopVoiceListening()
+                                                isPremium -> onAssistantClick()
+                                            }
                                         }
                                     )
                             ) {
                                 Spacer(modifier = Modifier.weight(1f))
                                 AnimatedContent(
-                                    targetState = if (isPremium) isAudioIntroMode else true,
+                                    targetState = isWaveAnimatedMode,
                                     transitionSpec = {
                                         (fadeIn(tween(240)) + scaleIn(initialScale = 0.94f, animationSpec = tween(240)))
                                             .togetherWith(
@@ -441,6 +448,8 @@ fun CresciBottomBar(
                                     label = "assistantWaveMode"
                                 ) { audioMode ->
                                     if (audioMode) {
+                                        val isSpeakingOrListening = if (isAudioIntroMode) isAudioPlaying else isVoiceListening
+                                        val waveProgress = if (isAudioIntroMode) audioProgress else 1f
                                         Row(
                                             verticalAlignment = Alignment.CenterVertically,
                                             horizontalArrangement = Arrangement.spacedBy(7.dp),
@@ -448,16 +457,16 @@ fun CresciBottomBar(
                                             RobotAiIcon(
                                                 modifier = Modifier.size(19.dp),
                                                 tint = CresciWhite,
-                                                isSpeaking = isAudioPlaying,
+                                                isSpeaking = isSpeakingOrListening,
                                             )
                                             SpeakingVoiceWaveform(
-                                                isPlaying = isAudioPlaying,
-                                                progress = audioProgress,
+                                                isPlaying = isSpeakingOrListening,
+                                                progress = waveProgress,
                                                 modifier = Modifier
                                                     .width(106.dp)
                                                     .height(20.dp),
                                             )
-                                            // Espacio reservado para el botón Play/Pause en la capa zIndex(10f)
+                                            // Espacio reservado para el botón Play/Pause o Parar en la capa zIndex(10f)
                                             Spacer(modifier = Modifier.width(31.dp))
                                         }
                                     } else {
@@ -605,7 +614,7 @@ fun CresciBottomBar(
                     .zIndex(10f)
                     .offset { IntOffset(0, greenBlockOffsetY.value.roundToInt()) }
                     .alpha(newBadgeAlpha.value)
-                    .padding(top = if (isAudioIntroMode || !isPremium) 2.dp else 6.dp),
+                    .padding(top = if (isWaveAnimatedMode) 2.dp else 6.dp),
                 contentAlignment = Alignment.TopStart
             ) {
                 Row(
@@ -616,7 +625,7 @@ fun CresciBottomBar(
                 ) {
                     Spacer(modifier = Modifier.weight(1f))
                     AnimatedContent(
-                        targetState = if (isPremium) isAudioIntroMode else true,
+                        targetState = Triple(isWaveAnimatedMode, isVoiceListening, showNewBadge),
                         transitionSpec = {
                             (fadeIn(tween(240)) + scaleIn(initialScale = 0.85f, animationSpec = tween(240)))
                                 .togetherWith(
@@ -624,20 +633,24 @@ fun CresciBottomBar(
                                 )
                         },
                         label = "assistantBadgeOrPlay"
-                    ) { audioMode ->
-                        if (audioMode) {
+                    ) { (animatedMode, listeningMode, badgeVisible) ->
+                        if (animatedMode) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 // Alineado al espacio exacto tras [Robot(19) + 7 + Wave(106) + 10]
                                 Spacer(modifier = Modifier.width(142.dp))
-                                AudioPlayPauseControl(
-                                    isPlaying = isAudioPlaying,
-                                    progress = audioProgress,
-                                    onClick = onToggleAudioPlayPause,
-                                )
+                                if (listeningMode && !isAudioIntroMode) {
+                                    VoiceStopControl(onClick = onStopVoiceListening)
+                                } else {
+                                    AudioPlayPauseControl(
+                                        isPlaying = isAudioPlaying,
+                                        progress = audioProgress,
+                                        onClick = onToggleAudioPlayPause,
+                                    )
+                                }
                             }
-                        } else {
+                        } else if (badgeVisible) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
@@ -663,6 +676,8 @@ fun CresciBottomBar(
                                     )
                                 }
                             }
+                        } else {
+                            Spacer(modifier = Modifier.width(1.dp))
                         }
                     }
                     Spacer(modifier = Modifier.weight(1f))
@@ -685,72 +700,93 @@ private fun CresciNavItemButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    // Respuesta 100% instantánea al tacto sin desfase de animación
-    val pillScale = if (isSelected) 1f else 0.84f
     val iconColor = if (isSelected) CresciWhite else CresciNavy
-    val bgAlpha = if (isSelected) 1f else 0f
+    val textColor = if (isSelected) CresciWhite else CresciNavy.copy(alpha = 0.75f)
+    val tabShape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp, bottomStart = 0.dp, bottomEnd = 0.dp)
 
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
+    val tabTranslationY by animateDpAsState(
+        targetValue = if (isSelected) 0.dp else 48.dp,
+        animationSpec = spring(
+            dampingRatio = 0.75f,
+            stiffness = Spring.StiffnessMedium
+        ),
+        label = "tabTranslationY"
+    )
+    val tabBgAlpha by animateFloatAsState(
+        targetValue = if (isSelected) 1f else 0f,
+        animationSpec = tween(durationMillis = 180),
+        label = "tabBgAlpha"
+    )
+
+    Box(
+        contentAlignment = Alignment.BottomCenter,
         modifier = modifier
-            .clip(RoundedCornerShape(12.dp))
+            .clip(tabShape)
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
                 onClick = onClick
             )
-            .padding(vertical = 2.dp, horizontal = 1.dp)
     ) {
-        // Contenedor suave/alargado del icono (squircle / cápsula redondeada como en la referencia)
+        // Fondo verde animado que entra de abajo hacia arriba
         Box(
-            contentAlignment = Alignment.Center,
-            modifier = Modifier.size(width = 44.dp, height = 30.dp)
+            modifier = Modifier
+                .width(62.dp)
+                .height(68.dp)
+                .graphicsLayer {
+                    translationY = tabTranslationY.toPx()
+                    alpha = tabBgAlpha
+                }
+                .clip(tabShape)
+                .background(color = CresciGreen, shape = tabShape)
+        )
+
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
+            modifier = Modifier
+                .width(62.dp)
+                .padding(top = 12.dp, bottom = 10.dp)
         ) {
-            // Fondo suave inactivo
+            // Contenedor suave/alargado del icono cuando está inactivo; limpio sobre el fondo verde cuando está activo
             Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(
-                        color = Color(0xFFE2F1F8).copy(alpha = 0.65f),
-                        shape = RoundedCornerShape(12.dp)
+                contentAlignment = Alignment.Center,
+                modifier = Modifier.size(width = 44.dp, height = 28.dp)
+            ) {
+                if (!isSelected) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(
+                                color = Color(0xFFE2F1F8).copy(alpha = 0.65f),
+                                shape = RoundedCornerShape(12.dp)
+                            )
                     )
-            )
+                }
 
-            // Indicador activo en CresciGreen (#2CA547)
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .scale(pillScale)
-                    .alpha(bgAlpha)
-                    .background(
-                        color = CresciGreen,
-                        shape = RoundedCornerShape(12.dp)
-                    )
-            )
-
-            // Icono vectorial personalizado
-            Canvas(modifier = Modifier.size(20.dp)) {
-                when (tab) {
-                    CresciNavTab.CAJA -> drawCajaRegistradoraIcon(iconColor)
-                    CresciNavTab.METAS -> drawMetasIcon(iconColor)
-                    CresciNavTab.SERVICIOS -> drawServiciosIcon(iconColor)
-                    CresciNavTab.PERFIL -> drawPerfilIcon(iconColor)
+                // Icono vectorial personalizado
+                Canvas(modifier = Modifier.size(20.dp)) {
+                    when (tab) {
+                        CresciNavTab.CAJA -> drawCajaRegistradoraIcon(iconColor)
+                        CresciNavTab.METAS -> drawMetasIcon(iconColor)
+                        CresciNavTab.SERVICIOS -> drawServiciosIcon(iconColor)
+                        CresciNavTab.PERFIL -> drawPerfilIcon(iconColor)
+                    }
                 }
             }
+
+            Spacer(modifier = Modifier.height(2.dp))
+
+            // Nombre de la sección abajo del icono
+            Text(
+                text = tab.label,
+                fontSize = 10.sp,
+                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                color = textColor,
+                maxLines = 1,
+                letterSpacing = (-0.3).sp
+            )
         }
-
-        Spacer(modifier = Modifier.height(2.dp))
-
-        // Nombre de la sección abajo del icono
-        Text(
-            text = tab.label,
-            fontSize = 10.sp,
-            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-            color = if (isSelected) CresciGreen else CresciNavy.copy(alpha = 0.75f),
-            maxLines = 1,
-            letterSpacing = (-0.3).sp
-        )
     }
 }
 
@@ -984,6 +1020,61 @@ private fun AudioPlayPauseControl(
                 }
                 drawPath(path = playPath, color = CresciWhite)
             }
+        }
+    }
+}
+
+/**
+ * Botón circular rojo de Parar para detener el dictado por voz desde la barra verde.
+ */
+@Composable
+private fun VoiceStopControl(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val transition = rememberInfiniteTransition(label = "voiceStopPulse")
+    val pulseScale by transition.animateFloat(
+        initialValue = 1f,
+        targetValue = 1.10f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 650, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse,
+        ),
+        label = "voiceStopScale",
+    )
+
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = modifier
+            .size(31.dp)
+            .clip(CircleShape)
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = onClick,
+            )
+    ) {
+        Canvas(
+            modifier = Modifier
+                .size(24.dp)
+                .scale(pulseScale)
+        ) {
+            val radius = size.minDimension / 2f
+            drawCircle(color = Color(0xFFE53935), radius = radius)
+            drawCircle(
+                color = CresciWhite.copy(alpha = 0.75f),
+                radius = radius - 0.8.dp.toPx(),
+                style = Stroke(width = 1.4.dp.toPx()),
+            )
+            val squareSize = 8.5.dp.toPx()
+            val cx = size.width / 2f
+            val cy = size.height / 2f
+            drawRoundRect(
+                color = CresciWhite,
+                topLeft = Offset(cx - squareSize / 2f, cy - squareSize / 2f),
+                size = Size(squareSize, squareSize),
+                cornerRadius = CornerRadius(2.dp.toPx(), 2.dp.toPx()),
+            )
         }
     }
 }

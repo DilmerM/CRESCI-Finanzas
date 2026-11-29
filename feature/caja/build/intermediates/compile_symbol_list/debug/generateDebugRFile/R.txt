@@ -2,4 +2,5 @@ int drawable gasto 0x0
 int drawable imagen_cabecera_caja 0x0
 int drawable ingreso 0x0
 int drawable inventario 0x0
+int drawable logo_cresi 0x0
 int drawable ventas 0x0

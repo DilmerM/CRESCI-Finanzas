@@ -44,7 +44,12 @@ fun LocalProductImage(
     val cachedBitmap = ProductImageBitmapCache.get(cacheKey)
 
     val bitmap by produceState<ImageBitmap?>(initialValue = cachedBitmap, key1 = cacheKey) {
-        if (value != null) return@produceState
+        val fromCache = ProductImageBitmapCache.get(cacheKey)
+        if (fromCache != null) {
+            value = fromCache
+            return@produceState
+        }
+        value = null
         value = withContext(Dispatchers.IO) {
             decodeSampledLocalBitmap(path, targetSizePx)?.also { decoded ->
                 ProductImageBitmapCache.put(cacheKey, decoded)

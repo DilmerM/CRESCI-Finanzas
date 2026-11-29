@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths>
+    <external-files-path name="cresci_reports" path="Documents/" />
+    <files-path name="cresci_internal_files" path="." />
+    <cache-path name="cresci_cache_files" path="." />
+</paths>

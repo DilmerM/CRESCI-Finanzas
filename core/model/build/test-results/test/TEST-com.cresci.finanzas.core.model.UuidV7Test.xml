@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.cresci.finanzas.core.model.UuidV7Test" tests="3" skipped="0" failures="0" errors="0" timestamp="2026-11-24T18:31:40.289Z" hostname="Dilmer" time="0.024">
+<testsuite name="com.cresci.finanzas.core.model.UuidV7Test" tests="3" skipped="0" failures="0" errors="0" timestamp="2026-11-28T18:26:12.684Z" hostname="Dilmer" time="0.016">
   <properties/>
-  <testcase name="extractEpochMillis_preservesChronologicalSortOrderInHexString" classname="com.cresci.finanzas.core.model.UuidV7Test" time="0.012"/>
-  <testcase name="extractEpochMillis_returnsNullForNonV7OrInvalidUuid" classname="com.cresci.finanzas.core.model.UuidV7Test" time="0.0"/>
-  <testcase name="extractEpochMillis_recoversEmbeddedTimestampFromGeneratedUuidV7" classname="com.cresci.finanzas.core.model.UuidV7Test" time="0.003"/>
+  <testcase name="extractEpochMillis_preservesChronologicalSortOrderInHexString" classname="com.cresci.finanzas.core.model.UuidV7Test" time="0.008"/>
+  <testcase name="extractEpochMillis_returnsNullForNonV7OrInvalidUuid" classname="com.cresci.finanzas.core.model.UuidV7Test" time="0.001"/>
+  <testcase name="extractEpochMillis_recoversEmbeddedTimestampFromGeneratedUuidV7" classname="com.cresci.finanzas.core.model.UuidV7Test" time="0.001"/>
   <system-out><![CDATA[]]></system-out>
   <system-err><![CDATA[]]></system-err>
 </testsuite>

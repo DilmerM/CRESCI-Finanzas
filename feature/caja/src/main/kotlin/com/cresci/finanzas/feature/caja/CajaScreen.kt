@@ -1,9 +1,15 @@
 package com.cresci.finanzas.feature.caja
 
 import android.content.Context
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -71,6 +77,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.boundsInRoot
@@ -92,7 +99,7 @@ import com.cresci.finanzas.core.model.TransactionType
 import com.cresci.finanzas.core.ui.CajaIntroTourOverlay
 import com.cresci.finanzas.core.ui.CajaTourStep
 import com.cresci.finanzas.core.ui.CajaTourTarget
-import com.cresci.finanzas.core.ui.ConfirmDialog
+import com.cresci.finanzas.core.ui.CresciCashFlowProgressBar
 import com.cresci.finanzas.core.ui.CresciTopBar
 import com.cresci.finanzas.core.ui.EmptyState
 import com.cresci.finanzas.core.ui.MoneyText
@@ -197,6 +204,14 @@ fun CajaScreen(
 
     var dialogType by remember { mutableStateOf<TransactionType?>(null) }
     var transactionToDelete by remember { mutableStateOf<Transaction?>(null) }
+    var deletingTxId by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(deletingTxId) {
+        val id = deletingTxId ?: return@LaunchedEffect
+        kotlinx.coroutines.delay(240)
+        viewModel.deleteTransaction(id)
+        deletingTxId = null
+    }
 
     LaunchedEffect(activeTourStep) {
         when (activeTourStep) {
@@ -483,10 +498,32 @@ fun CajaScreen(
                 }
             } else {
                 itemsIndexed(uiState.transactions, key = { _, tx -> tx.id }) { index, tx ->
+                    val isDeleting = deletingTxId == tx.id
+                    val itemScale by androidx.compose.animation.core.animateFloatAsState(
+                        targetValue = if (isDeleting) 0.80f else 1f,
+                        animationSpec = androidx.compose.animation.core.tween(durationMillis = 240),
+                        label = "txDeleteScale"
+                    )
+                    val itemAlpha by androidx.compose.animation.core.animateFloatAsState(
+                        targetValue = if (isDeleting) 0f else 1f,
+                        animationSpec = androidx.compose.animation.core.tween(durationMillis = 240),
+                        label = "txDeleteAlpha"
+                    )
                     TransactionItem(
                         transaction = tx,
                         onDeleteClick = { transactionToDelete = tx },
                         modifier = Modifier
+                            .animateItem(
+                                placementSpec = androidx.compose.animation.core.spring(
+                                    dampingRatio = 0.82f,
+                                    stiffness = androidx.compose.animation.core.Spring.StiffnessMediumLow
+                                )
+                            )
+                            .graphicsLayer {
+                                scaleX = itemScale
+                                scaleY = itemScale
+                                alpha = itemAlpha
+                            }
                             .padding(horizontal = 16.dp)
                             .then(
                                 if (index == 0) {
@@ -560,12 +597,10 @@ fun CajaScreen(
     }
 
     transactionToDelete?.let { tx ->
-        ConfirmDialog(
-            title = "Eliminar movimiento",
-            message = "¿Deseas eliminar definitivamente este movimiento de ${tx.amount}?",
-            confirmLabel = "Eliminar",
+        DeleteTransactionBottomSheet(
+            amountLabel = "${tx.amount}",
             onConfirm = {
-                viewModel.deleteTransaction(tx.id)
+                deletingTxId = tx.id
                 transactionToDelete = null
             },
             onDismiss = { transactionToDelete = null }
@@ -730,24 +765,60 @@ private fun BalanceCards(
                 .fillMaxWidth()
                 .padding(20.dp)
         ) {
-            Column(
+            Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .onGloballyPositioned { onRegisterTarget(CajaTourTarget.BALANCE_AMOUNT, it.boundsInRoot()) }
+                    .onGloballyPositioned { onRegisterTarget(CajaTourTarget.BALANCE_AMOUNT, it.boundsInRoot()) },
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(
-                    text = "Saldo en Caja",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = CresciSlateGray,
-                    fontWeight = FontWeight.SemiBold
-                )
-                Spacer(modifier = Modifier.height(4.dp))
-                MoneyText(
-                    money = balance,
-                    style = MaterialTheme.typography.headlineLarge.copy(
-                        fontWeight = FontWeight.ExtraBold
-                    ),
-                    color = CresciBrandNavy
+                Column {
+                    Text(
+                        text = "Saldo en Caja",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = CresciSlateGray,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
+                    MoneyText(
+                        money = balance,
+                        style = MaterialTheme.typography.headlineLarge.copy(
+                            fontWeight = FontWeight.ExtraBold
+                        ),
+                        color = CresciBrandNavy
+                    )
+                }
+                // ── Logo animado (giro de moneda cada 4 s) ──────────────────
+                val coinRotationY = remember { Animatable(0f) }
+                val coinScope = rememberCoroutineScope()
+                LaunchedEffect(Unit) {
+                    while (true) {
+                        delay(8_000L)                        // pausa entre giros
+                        coinScope.launch {
+                            // Primera mitad: 0 → 90 (logo "desaparece")
+                            coinRotationY.animateTo(
+                                targetValue = 90f,
+                                animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing)
+                            )
+                            // Segunda mitad: -90 → 0 (logo "aparece desde el otro lado")
+                            coinRotationY.snapTo(-90f)
+                            coinRotationY.animateTo(
+                                targetValue = 0f,
+                                animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing)
+                            )
+                        }
+                    }
+                }
+                Image(
+                    painter = painterResource(id = R.drawable.logo_cresi),
+                    contentDescription = "CRESCI",
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier
+                        .size(64.dp)
+                        .graphicsLayer {
+                            rotationY = coinRotationY.value
+                            cameraDistance = 8f * density   // perspectiva 3D natural
+                        },
                 )
             }
 
@@ -758,44 +829,14 @@ private fun BalanceCards(
                     .fillMaxWidth()
                     .onGloballyPositioned { onRegisterTarget(CajaTourTarget.BALANCE_CHART, it.boundsInRoot()) }
             ) {
-                // ── Barra de Progreso Dual Segmentada (Ingresos vs Gastos en una misma barra) ──
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(9.dp)
-                        .clip(CircleShape)
-                        .background(Color(0xFFE2E8F0))
-                ) {
-                    if (totalVolume > 0L) {
-                        Row(modifier = Modifier.fillMaxSize()) {
-                            if (animatedIncomeRatio > 0.001f) {
-                                Box(
-                                    modifier = Modifier
-                                        .weight(animatedIncomeRatio.coerceAtLeast(0.001f))
-                                        .fillMaxHeight()
-                                        .background(CresciBrandGreen)
-                                )
-                            }
-                            if (totalIncome.amountMinor > 0L && totalExpense.amountMinor > 0L) {
-                                // Separador blanco microscópico entre verde y rojo
-                                Box(
-                                    modifier = Modifier
-                                        .width(2.dp)
-                                        .fillMaxHeight()
-                                        .background(Color.White)
-                                )
-                            }
-                            if (animatedExpenseRatio > 0.001f) {
-                                Box(
-                                    modifier = Modifier
-                                        .weight(animatedExpenseRatio.coerceAtLeast(0.001f))
-                                        .fillMaxHeight()
-                                        .background(CresciBrandRed)
-                                )
-                            }
-                        }
-                    }
-                }
+                // ── Barra de Progreso Dual Cápsula Redondeada (Ingresos vs Gastos) ──
+                CresciCashFlowProgressBar(
+                    incomeRatio = animatedIncomeRatio,
+                    incomePercent = incomePercent,
+                    expensePercent = expensePercent,
+                    hasIncome = totalIncome.amountMinor > 0L,
+                    hasExpense = totalExpense.amountMinor > 0L,
+                )
 
                 Spacer(modifier = Modifier.height(14.dp))
 
@@ -915,6 +956,8 @@ private fun TransactionItem(
                     text = if (transaction.note.isNotBlank()) transaction.note else if (isIncome) "Ingreso" else "Gasto",
                     style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold),
                     color = Color(0xFF1E293B),
+                    maxLines = 2,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                 )
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(

@@ -20,6 +20,7 @@ import kotlinx.coroutines.launch
 
 data class AssistantIntroState(
     val isAudioMode: Boolean = false,
+    val isTourEnabled: Boolean = false,
     val isPlaying: Boolean = false,
     val progress: Float = 0f,
     val positionMs: Long = 0L,
@@ -44,6 +45,7 @@ class AssistantIntroPlayer(context: Context) {
     private var progressJob: Job? = null
     private var isPrepared = false
     private var isReleased = false
+    private var currentTourEnabled = false
 
     @Volatile
     var hasTriggeredThisSession: Boolean = false
@@ -71,7 +73,15 @@ class AssistantIntroPlayer(context: Context) {
     fun startIntro() {
         if (isReleased || hasTriggeredThisSession) return
         hasTriggeredThisSession = true
-        prepareAndStart()
+        prepareAndStart(R.raw.cresci_introduccion, enableTour = true)
+    }
+
+    fun startCustomAudio(rawResId: Int, enableTour: Boolean = false) {
+        if (isReleased) return
+        runCatching { mediaPlayer?.release() }
+        mediaPlayer = null
+        isPrepared = false
+        prepareAndStart(rawResId, enableTour = enableTour)
     }
 
     fun togglePlayPause() {
@@ -132,9 +142,13 @@ class AssistantIntroPlayer(context: Context) {
         scope.cancel()
     }
 
-    private fun prepareAndStart() {
+    private fun prepareAndStart(
+        rawResId: Int = R.raw.cresci_introduccion,
+        enableTour: Boolean = true,
+    ) {
+        currentTourEnabled = enableTour
         val afd = runCatching {
-            appContext.resources.openRawResourceFd(R.raw.cresci_introduccion)
+            appContext.resources.openRawResourceFd(rawResId)
         }.getOrNull() ?: return
 
         val player = MediaPlayer()
@@ -156,6 +170,7 @@ class AssistantIntroPlayer(context: Context) {
                 isPrepared = true
                 _state.value = AssistantIntroState(
                     isAudioMode = true,
+                    isTourEnabled = currentTourEnabled,
                     isPlaying = false,
                     progress = 0f,
                     positionMs = 0L,

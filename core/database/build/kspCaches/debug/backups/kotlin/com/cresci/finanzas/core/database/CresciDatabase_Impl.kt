@@ -17,6 +17,10 @@ import com.cresci.finanzas.core.database.dao.ProductDao
 import com.cresci.finanzas.core.database.dao.ProductDao_Impl
 import com.cresci.finanzas.core.database.dao.ReceivableEntryDao
 import com.cresci.finanzas.core.database.dao.ReceivableEntryDao_Impl
+import com.cresci.finanzas.core.database.dao.StockMovementDao
+import com.cresci.finanzas.core.database.dao.StockMovementDao_Impl
+import com.cresci.finanzas.core.database.dao.SupplierDao
+import com.cresci.finanzas.core.database.dao.SupplierDao_Impl
 import com.cresci.finanzas.core.database.dao.TransactionDao
 import com.cresci.finanzas.core.database.dao.TransactionDao_Impl
 import javax.`annotation`.processing.Generated
@@ -53,24 +57,34 @@ public class CresciDatabase_Impl : CresciDatabase() {
     ProductDao_Impl(this)
   }
 
+  private val _stockMovementDao: Lazy<StockMovementDao> = lazy {
+    StockMovementDao_Impl(this)
+  }
+
+  private val _supplierDao: Lazy<SupplierDao> = lazy {
+    SupplierDao_Impl(this)
+  }
+
   private val _outboxDao: Lazy<OutboxDao> = lazy {
     OutboxDao_Impl(this)
   }
 
   protected override fun createOpenDelegate(): RoomOpenDelegate {
-    val _openDelegate: RoomOpenDelegate = object : RoomOpenDelegate(2,
-        "204813854295323354d3c969a6a6fd9b", "0c0ff13aa4322bdf45923631703371ad") {
+    val _openDelegate: RoomOpenDelegate = object : RoomOpenDelegate(5,
+        "f052a3e22cd6f0a8f7f5461541e5960d", "ec151af2978821bfdf1465ce2a109a13") {
       public override fun createAllTables(connection: SQLiteConnection) {
         connection.execSQL("CREATE TABLE IF NOT EXISTS `transactions` (`id` TEXT NOT NULL, `businessId` TEXT NOT NULL, `type` TEXT NOT NULL, `amountMinor` INTEGER NOT NULL, `currency` TEXT NOT NULL, `date` TEXT NOT NULL, `note` TEXT NOT NULL, `reversesId` TEXT, `syncedAt` INTEGER, PRIMARY KEY(`id`))")
         connection.execSQL("CREATE TABLE IF NOT EXISTS `customers` (`id` TEXT NOT NULL, `businessId` TEXT NOT NULL, `name` TEXT NOT NULL, `phone` TEXT NOT NULL, `syncedAt` INTEGER, PRIMARY KEY(`id`))")
         connection.execSQL("CREATE TABLE IF NOT EXISTS `receivable_entries` (`id` TEXT NOT NULL, `customerId` TEXT NOT NULL, `type` TEXT NOT NULL, `amountMinor` INTEGER NOT NULL, `currency` TEXT NOT NULL, `date` TEXT NOT NULL, `note` TEXT NOT NULL, `syncedAt` INTEGER, PRIMARY KEY(`id`), FOREIGN KEY(`customerId`) REFERENCES `customers`(`id`) ON UPDATE NO ACTION ON DELETE RESTRICT )")
         connection.execSQL("CREATE INDEX IF NOT EXISTS `index_receivable_entries_customerId` ON `receivable_entries` (`customerId`)")
-        connection.execSQL("CREATE TABLE IF NOT EXISTS `products` (`id` TEXT NOT NULL, `businessId` TEXT NOT NULL, `name` TEXT NOT NULL, `stock` INTEGER NOT NULL, `minStock` INTEGER NOT NULL, `priceMinor` INTEGER NOT NULL, `unit` TEXT NOT NULL, `supplier` TEXT, `imagePathsJson` TEXT NOT NULL, `storageMode` TEXT NOT NULL, `createdAtEpochMs` INTEGER NOT NULL, PRIMARY KEY(`id`))")
+        connection.execSQL("CREATE TABLE IF NOT EXISTS `products` (`id` TEXT NOT NULL, `businessId` TEXT NOT NULL, `name` TEXT NOT NULL, `description` TEXT NOT NULL, `sku` TEXT NOT NULL, `category` TEXT NOT NULL, `stock` INTEGER NOT NULL, `minStock` INTEGER NOT NULL, `costPriceMinor` INTEGER NOT NULL, `priceMinor` INTEGER NOT NULL, `unit` TEXT NOT NULL, `supplier` TEXT, `imagePathsJson` TEXT NOT NULL, `storageMode` TEXT NOT NULL, `isArchived` INTEGER NOT NULL, `createdAtEpochMs` INTEGER NOT NULL, PRIMARY KEY(`id`))")
+        connection.execSQL("CREATE TABLE IF NOT EXISTS `stock_movements` (`id` TEXT NOT NULL, `businessId` TEXT NOT NULL, `productId` TEXT NOT NULL, `productName` TEXT NOT NULL, `type` TEXT NOT NULL, `quantityDelta` INTEGER NOT NULL, `unitCostMinor` INTEGER NOT NULL, `unitPriceMinor` INTEGER NOT NULL, `reason` TEXT NOT NULL, `userName` TEXT NOT NULL, `createdAtEpochMs` INTEGER NOT NULL, PRIMARY KEY(`id`))")
+        connection.execSQL("CREATE TABLE IF NOT EXISTS `suppliers` (`id` TEXT NOT NULL, `businessId` TEXT NOT NULL, `name` TEXT NOT NULL, `contactName` TEXT NOT NULL, `phone` TEXT NOT NULL, `category` TEXT NOT NULL, `notes` TEXT NOT NULL, `pendingOrderAmountMinor` INTEGER NOT NULL, `pendingOrderNote` TEXT NOT NULL, `createdAtEpochMs` INTEGER NOT NULL, PRIMARY KEY(`id`))")
         connection.execSQL("CREATE TABLE IF NOT EXISTS `attachments` (`id` TEXT NOT NULL, `ownerType` TEXT NOT NULL, `ownerId` TEXT NOT NULL, `localUri` TEXT NOT NULL, `remoteKey` TEXT, `status` TEXT NOT NULL, PRIMARY KEY(`id`))")
         connection.execSQL("CREATE TABLE IF NOT EXISTS `outbox` (`id` TEXT NOT NULL, `eventType` TEXT NOT NULL, `payloadJson` TEXT NOT NULL, `attempts` INTEGER NOT NULL, `createdAt` INTEGER NOT NULL, PRIMARY KEY(`id`))")
         connection.execSQL("CREATE TABLE IF NOT EXISTS `sync_state` (`id` INTEGER NOT NULL, `cursor` INTEGER NOT NULL, PRIMARY KEY(`id`))")
         connection.execSQL("CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)")
-        connection.execSQL("INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '204813854295323354d3c969a6a6fd9b')")
+        connection.execSQL("INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'f052a3e22cd6f0a8f7f5461541e5960d')")
       }
 
       public override fun dropAllTables(connection: SQLiteConnection) {
@@ -78,6 +92,8 @@ public class CresciDatabase_Impl : CresciDatabase() {
         connection.execSQL("DROP TABLE IF EXISTS `customers`")
         connection.execSQL("DROP TABLE IF EXISTS `receivable_entries`")
         connection.execSQL("DROP TABLE IF EXISTS `products`")
+        connection.execSQL("DROP TABLE IF EXISTS `stock_movements`")
+        connection.execSQL("DROP TABLE IF EXISTS `suppliers`")
         connection.execSQL("DROP TABLE IF EXISTS `attachments`")
         connection.execSQL("DROP TABLE IF EXISTS `outbox`")
         connection.execSQL("DROP TABLE IF EXISTS `sync_state`")
@@ -200,10 +216,18 @@ public class CresciDatabase_Impl : CresciDatabase() {
             TableInfo.CREATED_FROM_ENTITY))
         _columnsProducts.put("name", TableInfo.Column("name", "TEXT", true, 0, null,
             TableInfo.CREATED_FROM_ENTITY))
+        _columnsProducts.put("description", TableInfo.Column("description", "TEXT", true, 0, null,
+            TableInfo.CREATED_FROM_ENTITY))
+        _columnsProducts.put("sku", TableInfo.Column("sku", "TEXT", true, 0, null,
+            TableInfo.CREATED_FROM_ENTITY))
+        _columnsProducts.put("category", TableInfo.Column("category", "TEXT", true, 0, null,
+            TableInfo.CREATED_FROM_ENTITY))
         _columnsProducts.put("stock", TableInfo.Column("stock", "INTEGER", true, 0, null,
             TableInfo.CREATED_FROM_ENTITY))
         _columnsProducts.put("minStock", TableInfo.Column("minStock", "INTEGER", true, 0, null,
             TableInfo.CREATED_FROM_ENTITY))
+        _columnsProducts.put("costPriceMinor", TableInfo.Column("costPriceMinor", "INTEGER", true,
+            0, null, TableInfo.CREATED_FROM_ENTITY))
         _columnsProducts.put("priceMinor", TableInfo.Column("priceMinor", "INTEGER", true, 0, null,
             TableInfo.CREATED_FROM_ENTITY))
         _columnsProducts.put("unit", TableInfo.Column("unit", "TEXT", true, 0, null,
@@ -213,6 +237,8 @@ public class CresciDatabase_Impl : CresciDatabase() {
         _columnsProducts.put("imagePathsJson", TableInfo.Column("imagePathsJson", "TEXT", true, 0,
             null, TableInfo.CREATED_FROM_ENTITY))
         _columnsProducts.put("storageMode", TableInfo.Column("storageMode", "TEXT", true, 0, null,
+            TableInfo.CREATED_FROM_ENTITY))
+        _columnsProducts.put("isArchived", TableInfo.Column("isArchived", "INTEGER", true, 0, null,
             TableInfo.CREATED_FROM_ENTITY))
         _columnsProducts.put("createdAtEpochMs", TableInfo.Column("createdAtEpochMs", "INTEGER",
             true, 0, null, TableInfo.CREATED_FROM_ENTITY))
@@ -229,6 +255,78 @@ public class CresciDatabase_Impl : CresciDatabase() {
               |
               | Found:
               |""".trimMargin() + _existingProducts)
+        }
+        val _columnsStockMovements: MutableMap<String, TableInfo.Column> = mutableMapOf()
+        _columnsStockMovements.put("id", TableInfo.Column("id", "TEXT", true, 1, null,
+            TableInfo.CREATED_FROM_ENTITY))
+        _columnsStockMovements.put("businessId", TableInfo.Column("businessId", "TEXT", true, 0,
+            null, TableInfo.CREATED_FROM_ENTITY))
+        _columnsStockMovements.put("productId", TableInfo.Column("productId", "TEXT", true, 0, null,
+            TableInfo.CREATED_FROM_ENTITY))
+        _columnsStockMovements.put("productName", TableInfo.Column("productName", "TEXT", true, 0,
+            null, TableInfo.CREATED_FROM_ENTITY))
+        _columnsStockMovements.put("type", TableInfo.Column("type", "TEXT", true, 0, null,
+            TableInfo.CREATED_FROM_ENTITY))
+        _columnsStockMovements.put("quantityDelta", TableInfo.Column("quantityDelta", "INTEGER",
+            true, 0, null, TableInfo.CREATED_FROM_ENTITY))
+        _columnsStockMovements.put("unitCostMinor", TableInfo.Column("unitCostMinor", "INTEGER",
+            true, 0, null, TableInfo.CREATED_FROM_ENTITY))
+        _columnsStockMovements.put("unitPriceMinor", TableInfo.Column("unitPriceMinor", "INTEGER",
+            true, 0, null, TableInfo.CREATED_FROM_ENTITY))
+        _columnsStockMovements.put("reason", TableInfo.Column("reason", "TEXT", true, 0, null,
+            TableInfo.CREATED_FROM_ENTITY))
+        _columnsStockMovements.put("userName", TableInfo.Column("userName", "TEXT", true, 0, null,
+            TableInfo.CREATED_FROM_ENTITY))
+        _columnsStockMovements.put("createdAtEpochMs", TableInfo.Column("createdAtEpochMs",
+            "INTEGER", true, 0, null, TableInfo.CREATED_FROM_ENTITY))
+        val _foreignKeysStockMovements: MutableSet<TableInfo.ForeignKey> = mutableSetOf()
+        val _indicesStockMovements: MutableSet<TableInfo.Index> = mutableSetOf()
+        val _infoStockMovements: TableInfo = TableInfo("stock_movements", _columnsStockMovements,
+            _foreignKeysStockMovements, _indicesStockMovements)
+        val _existingStockMovements: TableInfo = read(connection, "stock_movements")
+        if (!_infoStockMovements.equals(_existingStockMovements)) {
+          return RoomOpenDelegate.ValidationResult(false, """
+              |stock_movements(com.cresci.finanzas.core.database.entity.StockMovementEntity).
+              | Expected:
+              |""".trimMargin() + _infoStockMovements + """
+              |
+              | Found:
+              |""".trimMargin() + _existingStockMovements)
+        }
+        val _columnsSuppliers: MutableMap<String, TableInfo.Column> = mutableMapOf()
+        _columnsSuppliers.put("id", TableInfo.Column("id", "TEXT", true, 1, null,
+            TableInfo.CREATED_FROM_ENTITY))
+        _columnsSuppliers.put("businessId", TableInfo.Column("businessId", "TEXT", true, 0, null,
+            TableInfo.CREATED_FROM_ENTITY))
+        _columnsSuppliers.put("name", TableInfo.Column("name", "TEXT", true, 0, null,
+            TableInfo.CREATED_FROM_ENTITY))
+        _columnsSuppliers.put("contactName", TableInfo.Column("contactName", "TEXT", true, 0, null,
+            TableInfo.CREATED_FROM_ENTITY))
+        _columnsSuppliers.put("phone", TableInfo.Column("phone", "TEXT", true, 0, null,
+            TableInfo.CREATED_FROM_ENTITY))
+        _columnsSuppliers.put("category", TableInfo.Column("category", "TEXT", true, 0, null,
+            TableInfo.CREATED_FROM_ENTITY))
+        _columnsSuppliers.put("notes", TableInfo.Column("notes", "TEXT", true, 0, null,
+            TableInfo.CREATED_FROM_ENTITY))
+        _columnsSuppliers.put("pendingOrderAmountMinor", TableInfo.Column("pendingOrderAmountMinor",
+            "INTEGER", true, 0, null, TableInfo.CREATED_FROM_ENTITY))
+        _columnsSuppliers.put("pendingOrderNote", TableInfo.Column("pendingOrderNote", "TEXT", true,
+            0, null, TableInfo.CREATED_FROM_ENTITY))
+        _columnsSuppliers.put("createdAtEpochMs", TableInfo.Column("createdAtEpochMs", "INTEGER",
+            true, 0, null, TableInfo.CREATED_FROM_ENTITY))
+        val _foreignKeysSuppliers: MutableSet<TableInfo.ForeignKey> = mutableSetOf()
+        val _indicesSuppliers: MutableSet<TableInfo.Index> = mutableSetOf()
+        val _infoSuppliers: TableInfo = TableInfo("suppliers", _columnsSuppliers,
+            _foreignKeysSuppliers, _indicesSuppliers)
+        val _existingSuppliers: TableInfo = read(connection, "suppliers")
+        if (!_infoSuppliers.equals(_existingSuppliers)) {
+          return RoomOpenDelegate.ValidationResult(false, """
+              |suppliers(com.cresci.finanzas.core.database.entity.SupplierEntity).
+              | Expected:
+              |""".trimMargin() + _infoSuppliers + """
+              |
+              | Found:
+              |""".trimMargin() + _existingSuppliers)
         }
         val _columnsAttachments: MutableMap<String, TableInfo.Column> = mutableMapOf()
         _columnsAttachments.put("id", TableInfo.Column("id", "TEXT", true, 1, null,
@@ -311,12 +409,13 @@ public class CresciDatabase_Impl : CresciDatabase() {
     val _shadowTablesMap: MutableMap<String, String> = mutableMapOf()
     val _viewTables: MutableMap<String, Set<String>> = mutableMapOf()
     return InvalidationTracker(this, _shadowTablesMap, _viewTables, "transactions", "customers",
-        "receivable_entries", "products", "attachments", "outbox", "sync_state")
+        "receivable_entries", "products", "stock_movements", "suppliers", "attachments", "outbox",
+        "sync_state")
   }
 
   public override fun clearAllTables() {
     super.performClear(true, "transactions", "receivable_entries", "customers", "products",
-        "attachments", "outbox", "sync_state")
+        "stock_movements", "suppliers", "attachments", "outbox", "sync_state")
   }
 
   protected override fun getRequiredTypeConverterClasses(): Map<KClass<*>, List<KClass<*>>> {
@@ -326,6 +425,8 @@ public class CresciDatabase_Impl : CresciDatabase() {
     _typeConvertersMap.put(ReceivableEntryDao::class,
         ReceivableEntryDao_Impl.getRequiredConverters())
     _typeConvertersMap.put(ProductDao::class, ProductDao_Impl.getRequiredConverters())
+    _typeConvertersMap.put(StockMovementDao::class, StockMovementDao_Impl.getRequiredConverters())
+    _typeConvertersMap.put(SupplierDao::class, SupplierDao_Impl.getRequiredConverters())
     _typeConvertersMap.put(OutboxDao::class, OutboxDao_Impl.getRequiredConverters())
     return _typeConvertersMap
   }
@@ -349,6 +450,10 @@ public class CresciDatabase_Impl : CresciDatabase() {
   public override fun receivableEntryDao(): ReceivableEntryDao = _receivableEntryDao.value
 
   public override fun productDao(): ProductDao = _productDao.value
+
+  public override fun stockMovementDao(): StockMovementDao = _stockMovementDao.value
+
+  public override fun supplierDao(): SupplierDao = _supplierDao.value
 
   public override fun outboxDao(): OutboxDao = _outboxDao.value
 }

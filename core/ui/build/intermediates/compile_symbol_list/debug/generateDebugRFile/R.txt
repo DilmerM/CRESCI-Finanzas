@@ -1,1 +1,5 @@
 int drawable candado 0x0
+int drawable imagen_cabecera_metas 0x0
+int drawable imagen_cabecera_perfil 0x0
+int drawable imagen_cabecera_servicios 0x0
+int drawable logo_cresi_pdf 0x0

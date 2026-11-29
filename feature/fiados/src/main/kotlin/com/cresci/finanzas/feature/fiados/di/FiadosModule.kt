@@ -35,6 +35,7 @@ val fiadosModule = module {
 
     viewModel { params ->
         CustomerDetailViewModel(
+            customerRepository = get(),
             receivableRepository = get(),
             chargeReceivable = get(),
             payReceivable = get(),

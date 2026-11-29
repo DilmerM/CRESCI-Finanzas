@@ -22,6 +22,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.datetime.Clock
 import kotlinx.datetime.LocalDate
+import kotlin.math.roundToLong
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.todayIn
 
@@ -78,6 +79,18 @@ class FiadosViewModel(
         }
     }
 
+    /** Actualiza los datos de un cliente existente conservando su historial y saldo. */
+    fun updateCustomer(existing: Customer, name: String, phone: String) {
+        viewModelScope.launch {
+            customerRepository.save(
+                existing.copy(
+                    name = name.trim(),
+                    phone = phone.trim(),
+                )
+            )
+        }
+    }
+
     /** Registra un cargo (deuda nueva) a un cliente */
     fun charge(customerId: String, amountStr: String, note: String, date: LocalDate) {
         val amountMinor = parsarMonto(amountStr) ?: return
@@ -106,6 +119,6 @@ class FiadosViewModel(
 
     /** Convierte una cadena de texto a centavos (ej. "150.50" → 15050) */
     private fun parsarMonto(amountStr: String): Long? {
-        return amountStr.trim().toDoubleOrNull()?.let { (it * 100).toLong() }
+        return amountStr.trim().replace(",", ".").toDoubleOrNull()?.let { (it * 100.0).roundToLong() }
     }
 }

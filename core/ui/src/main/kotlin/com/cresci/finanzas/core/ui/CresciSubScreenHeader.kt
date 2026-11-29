@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -152,9 +153,10 @@ fun CresciSubScreenHeader(
 }
 
 /**
- * Cabecera unificada de pestañas principales CRESCI (Servicios, Metas, Perfil)
+ * Cabecera unificada de pestañas principales CRESCI (Servicios, Metas, Perfil, Caja)
  * alineada con la identidad visual de Caja Registradora: fondo menta degradado,
- * esquinas inferiores redondeadas (24.dp), título en azul marino y subtítulo verde marca.
+ * esquinas inferiores redondeadas (24.dp), altura compacta (112.dp) con texto al inicio
+ * e imagen/ilustración alineada al final inferior o contenido posterior.
  */
 @Composable
 fun CresciTabHeader(
@@ -162,6 +164,8 @@ fun CresciTabHeader(
     title: String,
     subtitle: String,
     modifier: Modifier = Modifier,
+    imageRes: Int? = null,
+    imageDescription: String? = null,
     trailingContent: (@Composable () -> Unit)? = null,
 ) {
     val headerShape = RoundedCornerShape(bottomStart = 24.dp, bottomEnd = 24.dp)
@@ -178,48 +182,104 @@ fun CresciTabHeader(
                 ),
                 shape = headerShape,
             )
-            .clip(headerShape)
-            .padding(horizontal = 20.dp, vertical = 18.dp),
+            .clip(headerShape),
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = eyebrow,
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = HeaderNavy.copy(alpha = 0.72f),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Spacer(modifier = Modifier.height(2.dp))
-                Text(
-                    text = title,
-                    fontSize = 21.sp,
-                    fontWeight = FontWeight.Black,
-                    color = HeaderNavy,
-                    letterSpacing = (-0.5).sp,
-                    lineHeight = 25.sp,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Spacer(modifier = Modifier.height(2.dp))
-                Text(
-                    text = subtitle,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Medium,
-                    color = HeaderGreen,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
+        if (imageRes != null) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(112.dp)
+            ) {
+                Column(
+                    modifier = Modifier
+                        .align(Alignment.CenterStart)
+                        .padding(start = 20.dp, end = 6.dp)
+                        .fillMaxWidth(0.53f),
+                    verticalArrangement = Arrangement.Center,
+                ) {
+                    Text(
+                        text = eyebrow,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = HeaderNavy.copy(alpha = 0.72f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = title,
+                        fontSize = 21.sp,
+                        fontWeight = FontWeight.Black,
+                        color = HeaderNavy,
+                        letterSpacing = (-0.5).sp,
+                        lineHeight = 25.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = subtitle,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = HeaderGreen,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+
+                androidx.compose.foundation.Image(
+                    painter = androidx.compose.ui.res.painterResource(id = imageRes),
+                    contentDescription = imageDescription ?: title,
+                    modifier = Modifier
+                        .align(Alignment.BottomEnd)
+                        .size(width = 168.dp, height = 112.dp)
+                        .offset(x = 6.dp, y = 0.dp),
+                    contentScale = androidx.compose.ui.layout.ContentScale.Fit,
                 )
             }
+        } else {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp, vertical = 18.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = eyebrow,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = HeaderNavy.copy(alpha = 0.72f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = title,
+                        fontSize = 21.sp,
+                        fontWeight = FontWeight.Black,
+                        color = HeaderNavy,
+                        letterSpacing = (-0.5).sp,
+                        lineHeight = 25.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = subtitle,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = HeaderGreen,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
 
-            if (trailingContent != null) {
-                Spacer(modifier = Modifier.width(12.dp))
-                trailingContent()
+                if (trailingContent != null) {
+                    Spacer(modifier = Modifier.width(12.dp))
+                    trailingContent()
+                }
             }
         }
     }

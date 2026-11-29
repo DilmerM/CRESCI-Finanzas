@@ -72,21 +72,35 @@ class ProductRepositoryImpl(
         }
     }
 
+    override suspend fun adjustStock(productId: String, delta: Int) {
+        if (delta != 0) {
+            productDao.adjustStock(productId, delta)
+        }
+    }
+
+    override suspend fun setArchived(productId: String, archived: Boolean) {
+        productDao.setArchived(productId, archived)
+    }
+
+    override suspend fun deleteProduct(productId: String) {
+        productDao.delete(productId)
+    }
+
     override suspend fun ensureSeeded(businessId: String) {
         seedMutex.withLock {
             if (productDao.count(businessId) > 0) return
             val baseEpoch = 1_700_000_000_000L
             val initialCatalog = listOf(
-                InventoryProduct("1", businessId, "Coca Cola 600ml", 48, 12, Money(18_00L), "pza", createdAtEpochMs = baseEpoch + 10),
-                InventoryProduct("2", businessId, "Arroz Blanco 1kg", 25, 10, Money(24_50L), "bolsa", createdAtEpochMs = baseEpoch + 9),
-                InventoryProduct("3", businessId, "Aceite Vegetal 1L", 14, 8, Money(42_00L), "botella", createdAtEpochMs = baseEpoch + 8),
-                InventoryProduct("4", businessId, "Huevo Blanco 30 pzas", 6, 8, Money(85_00L), "cono", createdAtEpochMs = baseEpoch + 7),
-                InventoryProduct("5", businessId, "Leche Entera 1L", 32, 10, Money(26_00L), "tetra", createdAtEpochMs = baseEpoch + 6),
-                InventoryProduct("6", businessId, "Pan de Caja", 20, 6, Money(35_00L), "paquete", createdAtEpochMs = baseEpoch + 5),
-                InventoryProduct("7", businessId, "Jabón de Baño", 15, 5, Money(12_50L), "pza", createdAtEpochMs = baseEpoch + 4),
-                InventoryProduct("8", businessId, "Frijoles 1kg", 18, 6, Money(32_00L), "bolsa", createdAtEpochMs = baseEpoch + 3),
-                InventoryProduct("9", businessId, "Sal de Mesa 1kg", 30, 8, Money(8_00L), "bolsa", createdAtEpochMs = baseEpoch + 2),
-                InventoryProduct("10", businessId, "Azúcar 1kg", 22, 6, Money(22_00L), "bolsa", createdAtEpochMs = baseEpoch + 1),
+                InventoryProduct(id = "1", businessId = businessId, name = "Coca Cola 600ml", category = "Bebidas", stock = 48, minStock = 12, unitPrice = Money(18_00L), unit = "Unidad", createdAtEpochMs = baseEpoch + 10),
+                InventoryProduct(id = "2", businessId = businessId, name = "Arroz Blanco 1kg", category = "Abarrotes", stock = 25, minStock = 10, unitPrice = Money(24_50L), unit = "Kilogramo", createdAtEpochMs = baseEpoch + 9),
+                InventoryProduct(id = "3", businessId = businessId, name = "Aceite Vegetal 1L", category = "Abarrotes", stock = 14, minStock = 8, unitPrice = Money(42_00L), unit = "Litro", createdAtEpochMs = baseEpoch + 8),
+                InventoryProduct(id = "4", businessId = businessId, name = "Huevo Blanco 30 pzas", category = "Abarrotes", stock = 6, minStock = 8, unitPrice = Money(85_00L), unit = "Caja", createdAtEpochMs = baseEpoch + 7),
+                InventoryProduct(id = "5", businessId = businessId, name = "Leche Entera 1L", category = "Lácteos", stock = 32, minStock = 10, unitPrice = Money(26_00L), unit = "Litro", createdAtEpochMs = baseEpoch + 6),
+                InventoryProduct(id = "6", businessId = businessId, name = "Pan de Caja", category = "Abarrotes", stock = 20, minStock = 6, unitPrice = Money(35_00L), unit = "Paquete", createdAtEpochMs = baseEpoch + 5),
+                InventoryProduct(id = "7", businessId = businessId, name = "Jabón de Baño", category = "Cuidado Personal", stock = 15, minStock = 5, unitPrice = Money(12_50L), unit = "Unidad", createdAtEpochMs = baseEpoch + 4),
+                InventoryProduct(id = "8", businessId = businessId, name = "Frijoles 1kg", category = "Abarrotes", stock = 18, minStock = 6, unitPrice = Money(32_00L), unit = "Kilogramo", createdAtEpochMs = baseEpoch + 3),
+                InventoryProduct(id = "9", businessId = businessId, name = "Sal de Mesa 1kg", category = "Abarrotes", stock = 30, minStock = 8, unitPrice = Money(8_00L), unit = "Kilogramo", createdAtEpochMs = baseEpoch + 2),
+                InventoryProduct(id = "10", businessId = businessId, name = "Azúcar 1kg", category = "Abarrotes", stock = 22, minStock = 6, unitPrice = Money(22_00L), unit = "Kilogramo", createdAtEpochMs = baseEpoch + 1),
             )
             productDao.insertAllIgnore(initialCatalog.map { it.toEntity() })
         }
@@ -102,13 +116,18 @@ class ProductRepositoryImpl(
             id = id,
             businessId = businessId,
             name = name,
+            description = description,
+            sku = sku,
+            category = category,
             stock = stock,
             minStock = minStock,
+            costPrice = Money(costPriceMinor),
             unitPrice = Money(priceMinor),
             unit = unit,
             supplier = supplier,
             imagePaths = parsedImages.take(InventoryProduct.MAX_IMAGES),
             storageMode = mode,
+            isArchived = isArchived,
             createdAtEpochMs = createdAtEpochMs,
         )
     }
@@ -117,13 +136,18 @@ class ProductRepositoryImpl(
         id = id,
         businessId = businessId,
         name = name,
+        description = description,
+        sku = sku,
+        category = category,
         stock = stock,
         minStock = minStock,
+        costPriceMinor = costPrice.amountMinor,
         priceMinor = unitPrice.amountMinor,
         unit = unit,
         supplier = supplier,
         imagePathsJson = json.encodeToString(stringListSerializer, imagePaths.take(InventoryProduct.MAX_IMAGES)),
         storageMode = storageMode.name,
+        isArchived = isArchived,
         createdAtEpochMs = createdAtEpochMs,
     )
 }

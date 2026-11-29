@@ -33,6 +33,8 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.material.icons.filled.People
 import androidx.compose.material.icons.filled.ReceiptLong
 import androidx.compose.material.icons.filled.ShowChart
+import com.cresci.finanzas.core.ui.CresciTactileButton
+import com.cresci.finanzas.core.ui.CresciTactileDefaults
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -91,17 +93,17 @@ private data class ServiceGridItem(
 @Composable
 fun ServiciosScreen(
     isPremium: Boolean,
-    onTogglePremium: () -> Unit,
     onNavigateToFiados: () -> Unit,
     onNavigateToInventario: () -> Unit,
     onNavigateToProveedores: () -> Unit,
     onNavigateToReportes: () -> Unit,
+    onNavigateToFacturacion: () -> Unit,
     onNavigateToAsistente: () -> Unit,
+    onNavigateToSubscription: () -> Unit = {},
     modifier: Modifier = Modifier,
     bottomContentPadding: Dp = 0.dp,
 ) {
     var lockedDialogFeature by remember { mutableStateOf<String?>(null) }
-    var showFacturacionDemoDialog by remember { mutableStateOf(false) }
     var inspectedService by remember { mutableStateOf<ServiceGridItem?>(null) }
     val haptic = LocalHapticFeedback.current
 
@@ -172,7 +174,7 @@ fun ServiciosScreen(
             actionLabel = if (isPremium) "Emitir Factura" else "Desbloquear",
             onAction = {
                 if (isPremium) {
-                    showFacturacionDemoDialog = true
+                    onNavigateToFacturacion()
                 } else {
                     lockedDialogFeature = "Facturación Electrónica CFDI 4.0"
                 }
@@ -180,20 +182,20 @@ fun ServiciosScreen(
         ),
         ServiceGridItem(
             id = "ia",
-            title = "Automatización IA",
+            title = "Cresci Automatic",
             planType = PlanType.PREMIUM,
-            description = "Predicción de ventas futuras, planificación de abastecimiento, apoyo en talento humano y asistente operativo 24/7.",
+            description = "Diccionario de datos operativo, acciones por código, voz rápida y modo agéntico para ventas, caja e inventario.",
             imageRes = R.drawable.automatizacion_ia,
             fallbackIcon = Icons.Default.AutoAwesome,
             cardAccentBg = if (isPremium) Color(0xFFE0F7FA) else Color(0xFFF1F5F9),
             fallbackTint = if (isPremium) CresciTeal else Color(0xFF64748B),
             isLocked = !isPremium,
-            actionLabel = if (isPremium) "Abrir Asistente IA" else "Desbloquear",
+            actionLabel = if (isPremium) "Abrir Cresci Automatic" else "Desbloquear",
             onAction = {
                 if (isPremium) {
                     onNavigateToAsistente()
                 } else {
-                    lockedDialogFeature = "Automatización con Inteligencia Artificial"
+                    lockedDialogFeature = "Cresci Automatic"
                 }
             },
         ),
@@ -217,103 +219,10 @@ fun ServiciosScreen(
                     eyebrow = "Módulos CRESCI",
                     title = "Servicios del Negocio",
                     subtitle = "Herramientas para potenciar tu administración",
+                    imageRes = com.cresci.finanzas.core.ui.R.drawable.imagen_cabecera_servicios,
+                    imageDescription = "Servicios del Negocio",
                 )
                 Spacer(modifier = Modifier.height(4.dp))
-            }
-
-            // Banner del Plan Actual con botón de prueba interactiva
-            item {
-                Card(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp),
-                    shape = RoundedCornerShape(18.dp),
-                    colors = CardDefaults.cardColors(
-                        containerColor = if (isPremium) CresciNavy else Color(0xFFEBF3F5)
-                    ),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(16.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(8.dp)
-                                        .background(
-                                            color = if (isPremium) CresciGreen else Color(0xFFFFA000),
-                                            shape = CircleShape
-                                        )
-                                )
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text(
-                                    text = if (isPremium) "PLAN PREMIUM ACTIVO" else "PLAN BÁSICO",
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    letterSpacing = 0.8.sp,
-                                    color = if (isPremium) CresciGreen else CresciNavy
-                                )
-                            }
-                            Spacer(modifier = Modifier.height(4.dp))
-                            Text(
-                                text = if (isPremium)
-                                    "Todas las funciones desbloqueadas sin límites"
-                                else
-                                    "4 servicios gratuitos activos • 2 funciones premium",
-                                fontSize = 13.sp,
-                                color = if (isPremium) CresciWhite.copy(alpha = 0.85f) else CresciNavy.copy(alpha = 0.8f)
-                            )
-                        }
-
-                        Spacer(modifier = Modifier.width(12.dp))
-
-                        Button(
-                            onClick = onTogglePremium,
-                            shape = RoundedCornerShape(10.dp),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = if (isPremium) CresciGreen else CresciNavy
-                            ),
-                            contentPadding = PaddingValues(
-                                horizontal = 12.dp,
-                                vertical = 8.dp
-                            )
-                        ) {
-                            Text(
-                                text = if (isPremium) "Modo Básico" else "Activar Demo",
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = CresciWhite
-                            )
-                        }
-                    }
-                }
-            }
-
-            // Indicación discreta de mantener presionado
-            item {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp),
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Info,
-                        contentDescription = null,
-                        tint = CresciGreen,
-                        modifier = Modifier.size(14.dp),
-                    )
-                    Text(
-                        text = "Mantén presionada una tarjeta para ver qué hace el servicio",
-                        fontSize = 11.5.sp,
-                        fontWeight = FontWeight.Medium,
-                        color = CresciNavy.copy(alpha = 0.65f),
-                    )
-                }
             }
 
             // Cuadrícula de servicios (2 columnas limpias con imagen + título)
@@ -345,9 +254,14 @@ fun ServiciosScreen(
 
     // Modal de explicación breve al mantener presionada una tarjeta
     inspectedService?.let { service ->
-        AlertDialog(
-            onDismissRequest = { inspectedService = null },
-            icon = {
+        com.cresci.finanzas.core.ui.CresciModalBottomSheet(
+            onDismiss = { inspectedService = null },
+        ) { dismissSmoothly ->
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
                 Box(
                     contentAlignment = Alignment.Center,
                     modifier = Modifier
@@ -371,161 +285,138 @@ fun ServiciosScreen(
                         )
                     }
                 }
-            },
-            title = {
                 Text(
                     text = service.title,
                     style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold,
+                    fontWeight = FontWeight.ExtraBold,
                     color = CresciNavy,
                     textAlign = TextAlign.Center,
                     modifier = Modifier.fillMaxWidth(),
                 )
-            },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(
-                        text = service.description,
-                        fontSize = 14.sp,
-                        lineHeight = 20.sp,
-                        color = Color(0xFF334155),
-                    )
-                    if (!service.extraNote.isNullOrBlank()) {
-                        Surface(
-                            shape = RoundedCornerShape(10.dp),
-                            color = Color(0xFFF1F5F9),
-                        ) {
-                            Text(
-                                text = service.extraNote,
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Medium,
-                                color = CresciNavy,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
-                            )
-                        }
-                    }
-                }
-            },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        val action = service.onAction
-                        inspectedService = null
-                        action()
-                    },
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = if (service.isLocked) CresciNavy else CresciGreen,
-                    ),
-                    shape = RoundedCornerShape(10.dp),
+            }
+            Text(
+                text = service.description,
+                fontSize = 14.sp,
+                lineHeight = 20.sp,
+                color = Color(0xFF334155),
+            )
+            if (!service.extraNote.isNullOrBlank()) {
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = Color(0xFFF1F5F9),
+                    modifier = Modifier.fillMaxWidth(),
                 ) {
                     Text(
-                        text = service.actionLabel,
-                        fontWeight = FontWeight.Bold,
-                        color = CresciWhite,
+                        text = service.extraNote,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = CresciNavy,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
                     )
                 }
-            },
-            dismissButton = {
-                TextButton(onClick = { inspectedService = null }) {
-                    Text("Cerrar", color = CresciNavy)
-                }
-            },
-        )
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                com.cresci.finanzas.core.ui.CresciTactileButton(
+                    text = "Cerrar",
+                    onClick = dismissSmoothly,
+                    surfaceGradient = com.cresci.finanzas.core.ui.CresciTactileDefaults.NeutralGradient,
+                    extrusionColor = com.cresci.finanzas.core.ui.CresciTactileDefaults.NeutralExtrusion,
+                    textColor = com.cresci.finanzas.core.ui.CresciTactileDefaults.NeutralText,
+                    modifier = Modifier.weight(1f),
+                    fillMaxWidth = true,
+                )
+                com.cresci.finanzas.core.ui.CresciTactileButton(
+                    text = service.actionLabel,
+                    onClick = {
+                        val action = service.onAction
+                        dismissSmoothly()
+                        action()
+                    },
+                    surfaceGradient = if (service.isLocked) {
+                        com.cresci.finanzas.core.ui.CresciTactileDefaults.NavyGradient
+                    } else {
+                        com.cresci.finanzas.core.ui.CresciTactileDefaults.GreenGradient
+                    },
+                    extrusionColor = if (service.isLocked) {
+                        com.cresci.finanzas.core.ui.CresciTactileDefaults.NavyExtrusion
+                    } else {
+                        com.cresci.finanzas.core.ui.CresciTactileDefaults.GreenExtrusion
+                    },
+                    modifier = Modifier.weight(1f),
+                    fillMaxWidth = true,
+                )
+            }
+        }
     }
 
     // Modal de función bloqueada
     lockedDialogFeature?.let { featureName ->
-        AlertDialog(
-            onDismissRequest = { lockedDialogFeature = null },
-            icon = {
+        com.cresci.finanzas.core.ui.CresciModalBottomSheet(
+            onDismiss = { lockedDialogFeature = null },
+        ) { dismissSmoothly ->
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
                 Image(
                     painter = painterResource(id = R.drawable.candado),
                     contentDescription = "Premium bloqueado",
                     contentScale = ContentScale.Fit,
-                    modifier = Modifier.size(56.dp)
+                    modifier = Modifier.size(64.dp),
                 )
-            },
-            title = {
                 Text(
                     text = "Función Exclusiva Premium",
                     style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold,
-                    color = CresciNavy
+                    fontWeight = FontWeight.ExtraBold,
+                    color = CresciNavy,
+                    textAlign = TextAlign.Center,
                 )
-            },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(
-                        text = "«$featureName» está disponible exclusivamente en el Plan Premium de CRESCI.",
-                        fontSize = 14.sp,
-                        color = Color(0xFF424242)
-                    )
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text(
-                        text = "Beneficios del Plan Premium:",
-                        fontWeight = FontWeight.SemiBold,
-                        fontSize = 13.sp,
-                        color = CresciNavy
-                    )
-                    BulletBenefit("Facturación electrónica ilimitada CFDI 4.0")
-                    BulletBenefit("Automatización con IA para talento humano y planificación")
-                    BulletBenefit("Lector de código de barras y CARDEX de inventario")
-                    BulletBenefit("Asistente CRESCI integrado con consultas ilimitadas")
-                }
-            },
-            confirmButton = {
-                Button(
+            }
+            Text(
+                text = "«$featureName» está disponible exclusivamente en el Plan Premium de CRESCI.",
+                fontSize = 14.sp,
+                color = Color(0xFF424242),
+            )
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(
+                    text = "Beneficios del Plan Premium:",
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 13.sp,
+                    color = CresciNavy,
+                )
+                BulletBenefit("Facturación electrónica ilimitada CFDI 4.0")
+                BulletBenefit("Cresci Automatic: comandos por voz, código y modo agéntico")
+                BulletBenefit("Lector de código de barras y CARDEX de inventario")
+                BulletBenefit("Asistente CRESCI integrado con consultas ilimitadas")
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                com.cresci.finanzas.core.ui.CresciTactileButton(
+                    text = "Más tarde",
+                    onClick = dismissSmoothly,
+                    surfaceGradient = com.cresci.finanzas.core.ui.CresciTactileDefaults.NeutralGradient,
+                    extrusionColor = com.cresci.finanzas.core.ui.CresciTactileDefaults.NeutralExtrusion,
+                    textColor = com.cresci.finanzas.core.ui.CresciTactileDefaults.NeutralText,
+                    modifier = Modifier.weight(1f),
+                    fillMaxWidth = true,
+                )
+                com.cresci.finanzas.core.ui.CresciTactileButton(
+                    text = "Ir a Suscripción",
                     onClick = {
-                        onTogglePremium()
-                        lockedDialogFeature = null
+                        dismissSmoothly()
+                        onNavigateToSubscription()
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = CresciGreen),
-                    shape = RoundedCornerShape(10.dp)
-                ) {
-                    Text("Activar Plan Premium", fontWeight = FontWeight.Bold, color = CresciWhite)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { lockedDialogFeature = null }) {
-                    Text("Más tarde", color = CresciNavy)
-                }
+                    modifier = Modifier.weight(1f),
+                    fillMaxWidth = true,
+                )
             }
-        )
-    }
-
-    if (showFacturacionDemoDialog) {
-        AlertDialog(
-            onDismissRequest = { showFacturacionDemoDialog = false },
-            icon = {
-                Icon(
-                    imageVector = Icons.Default.ReceiptLong,
-                    contentDescription = null,
-                    tint = CresciNavy,
-                    modifier = Modifier.size(36.dp)
-                )
-            },
-            title = {
-                Text(
-                    text = "Módulo de Facturación CFDI",
-                    fontWeight = FontWeight.Bold,
-                    color = CresciNavy
-                )
-            },
-            text = {
-                Text(
-                    text = "Tu Plan Premium está activo. Puedes emitir facturas electrónicas timbradas con validez fiscal del SAT directamente desde las ventas de Caja.",
-                    fontSize = 14.sp
-                )
-            },
-            confirmButton = {
-                Button(
-                    onClick = { showFacturacionDemoDialog = false },
-                    colors = ButtonDefaults.buttonColors(containerColor = CresciNavy)
-                ) {
-                    Text("Entendido", color = CresciWhite)
-                }
-            }
-        )
+        }
     }
 }
 

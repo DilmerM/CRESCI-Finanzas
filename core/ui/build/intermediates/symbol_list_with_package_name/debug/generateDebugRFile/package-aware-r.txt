@@ -1,2 +1,6 @@
 com.cresci.finanzas.core.ui
 drawable candado
+drawable imagen_cabecera_metas
+drawable imagen_cabecera_perfil
+drawable imagen_cabecera_servicios
+drawable logo_cresi_pdf

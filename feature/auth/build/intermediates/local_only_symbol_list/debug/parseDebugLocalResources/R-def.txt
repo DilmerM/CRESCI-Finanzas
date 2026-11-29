@@ -1,2 +1,5 @@
 R_DEF: Internal format may change without notice
 local
+drawable logo_cresci
+drawable onboarding_monedas
+drawable onboarding_telefono_check

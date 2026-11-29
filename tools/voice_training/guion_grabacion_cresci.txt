@@ -1,0 +1,136 @@
+# Guion de Grabación / Generación de Voz — CRESCI Automatic (Español Latinoamericano)
+#
+# Cómo usarlo:
+# - Puedes generar audios por frases individuales (001.mp3, 002.mp3, ...) O generar 6-8 audios largos leyendo bloques de ~20 frases con una pequeña pausa (1 segundo) entre cada oración.
+# - Nuestro notebook de Google Colab acepta AMBOS métodos (si subes lotes largos, los corta y alinea automáticamente).
+# - Voz limpia, sin música de fondo, sin eco, ritmo natural.
+# - Además incluiremos automáticamente `cresci_introduccion.mp3` y `voz_bienvenido_cresci_premium.mp3`.
+
+001|Hola, soy Cresci Automatic, tu asistente inteligente de negocios.
+002|Qué gusto saludarte, dime qué venta, producto o movimiento quieres registrar hoy.
+003|Ya he agregado un producto al carrito. ¿Deseas agregar otro producto al carrito, eliminar alguno o cobrar la venta?
+004|Ya agregué dos botellas de Coca Cola al carrito, llevas treinta y seis lempiras en total.
+005|Listo, quité ese producto del carrito. ¿Deseas agregar otro o finalizar la venta?
+006|Tu carrito quedó vacío. Dime qué producto quieres agregar ahora.
+007|Tu carrito está vacío en este momento. ¿Qué producto deseas vender?
+008|Venta del carrito registrada con éxito. Ya actualicé tu caja y desconté el inventario.
+009|Claro, ¿qué otro producto y cuántas unidades deseas agregar al carrito?
+010|Con gusto, crearemos un nuevo producto en tu inventario. ¿Cómo se llama el producto?
+011|Perfecto. ¿Cuál será su precio de venta al público?
+012|Entendido. ¿Cuántas unidades iniciales vas a meter al inventario?
+013|Tengo listo el producto nuevo para guardarlo. ¿Confirmas que lo cree en tu inventario?
+014|¡Listo! Producto creado en tu inventario correctamente. ¿Deseas crear otro producto o meter más inventario?
+015|¡Hecho! Ya metí las unidades al inventario. ¿Deseas meter otro producto al inventario?
+016|No encontré ese producto en tu inventario. ¿Deseas crearlo como producto nuevo?
+017|Solo quedan cinco unidades disponibles en inventario. ¿Quieres ajustar la cantidad?
+018|Stock insuficiente para completar esa cantidad. Revisa tus existencias en inventario.
+019|No logré captar el precio. Dime solo el precio en lempiras, por ejemplo veinticinco.
+020|No logré captar la cantidad inicial. ¿Cuántas unidades vas a meter al inventario?
+021|Entendido, operación cancelada. Dime si necesitas ayuda con otra cosa.
+022|Perfecto, cualquier otra cosa aquí estoy para ayudarte.
+023|Venta completada en caja e inventario. ¿Deseas registrar otra venta o consultar la caja?
+024|Listo para registrar la venta rápida en caja. ¿Confirmas el registro?
+025|Listo para guardar este gasto en tu caja. ¿Confirmas el movimiento?
+026|Listo para guardar este ingreso en tu caja. ¿Confirmas?
+027|Ingreso guardado correctamente en tu caja del día.
+028|Gasto operativo registrado correctamente en caja.
+029|Fiado anotado al cliente seleccionado. ¿Necesitas hacer algo más?
+030|Abono registrado con éxito, el saldo pendiente del cliente bajó.
+031|No encontré a ese cliente en fiados. Verifica el nombre o créalo primero.
+032|Tu inventario está saludable, todos los productos tienen stock suficiente.
+033|Atención, tienes varios productos con stock crítico que necesitan reposición pronto.
+034|Ningún cliente tiene saldos pendientes por cobrar en este momento.
+035|Todos tus proveedores están al día, sin pedidos pendientes por liquidar.
+036|Analizando tu caja, tu inventario, tus cuentas por cobrar y tus proveedores.
+037|El saldo actual de tu caja es positivo y muestra buen crecimiento esta semana.
+038|Hoy has tenido buenos ingresos, recuerda revisar tus gastos diarios para cuidar el margen.
+039|Te recomiendo reabastecer cuanto antes los productos de mayor rotación.
+040|No escuché bien la cantidad, por favor repíteme cuántas unidades necesitas.
+
+# Números, precios y moneda (vital para pronunciación exacta)
+041|Uno, dos, tres, cuatro, cinco, seis, siete, ocho, nueve, diez.
+042|Once, doce, trece, catorce, quince, dieciséis, diecisiete, dieciocho, diecinueve, veinte.
+043|Veintiuno, veintidós, veintitrés, veinticuatro, veinticinco, veintiséis, veintisiete, veintiocho, veintinueve, treinta.
+044|Cuarenta, cincuenta, sesenta, setenta, ochenta, noventa, cien, ciento cincuenta.
+045|Doscientos, trescientos, cuatrocientos, quinientos, seiscientos, setecientos, ochocientos, novecientos, mil.
+046|Un lempira, cinco lempiras, diez lempiras, quince lempiras, dieciocho lempiras, veinte lempiras.
+047|Veinticuatro lempiras con cincuenta centavos.
+048|Treinta y cinco lempiras con veinticinco centavos.
+049|Cuarenta y ocho lempiras con setenta y cinco centavos.
+050|Noventa y nueve lempiras con noventa centavos.
+051|Ciento veinticinco lempiras exactos.
+052|Doscientos cincuenta lempiras con diez centavos.
+053|Quinientos ochenta lempiras en caja.
+054|Mil doscientos cuarenta lempiras en ventas del día.
+055|Dos mil quinientos lempiras en pedidos a proveedores.
+056|Cero unidades, una unidad, dos paquetes, tres cajas, cuatro litros, cinco kilogramos.
+057|Seis botellas de agua purificada a doce lempiras cada una.
+058|Doce bolsas de arroz blanco de un kilogramo a veinticuatro lempiras con cincuenta centavos.
+059|Dieciocho cartones de huevo grande a ochenta y cinco lempiras la caja.
+060|Veinte litros de leche entera fresca a veintiséis lempiras el litro.
+
+# Vocabulario de productos, categorías y abarrotes de Honduras/Latam
+061|Producto creado: Café Molido Artesanal, categoría Bebidas, precio cuarenta y cinco lempiras, stock diez unidades.
+062|Producto creado: Agua Purificada seiscientos mililitros, categoría Bebidas, precio quince lempiras, veinticuatro unidades.
+063|Producto creado: Pan Dulce de Mantequilla, categoría Abarrotes, precio ocho lempiras, treinta paquetes.
+064|Producto creado: Jabón de Baño Neutro, categoría Cuidado Personal, precio doce lempiras con cincuenta centavos.
+065|Producto creado: Queso Fresco Artesanal, categoría Lácteos, precio cincuenta y cinco lempiras el kilogramo.
+066|Producto creado: Frijoles Rojos en Grano, categoría Abarrotes, precio treinta y dos lempiras, dieciocho kilogramos.
+067|Producto creado: Aceite Vegetal de un litro, categoría Abarrotes, precio cuarenta y dos lempiras, catorce botellas.
+068|Producto creado: Azúcar Morena, categoría Abarrotes, precio veintidós lempiras con cincuenta centavos.
+069|Producto creado: Sal de Mesa Refinada, precio ocho lempiras, treinta bolsas disponibles.
+070|Producto creado: Jugo Natural de Naranja, precio veinticinco lempiras, quince botellas frías.
+071|Producto creado: Galletas de Chocolate, precio dieciocho lempiras, veinticuatro paquetes en inventario.
+072|Producto creado: Refresco de Cola en lata, precio diecisiete lempiras, treinta y seis latas en bodega.
+073|Producto creado: Detergente Líquido Multiúsos, precio sesenta y ocho lempiras, diez envases.
+074|Producto creado: Papel Higiénico paquete de cuatro rollos, precio cuarenta lempiras, veinte paquetes.
+075|Producto creado: Pasta Dental Familiar, precio treinta y ocho lempiras con cincuenta centavos.
+076|Producto creado: Mantequilla Crema Fresca, categoría Lácteos, precio veintiocho lempiras.
+077|Producto creado: Harina de Maíz para tortillas, precio diecinueve lempiras, cuarenta paquetes.
+078|Producto creado: Avena en Hojuelas, precio veintisiete lempiras, doce bolsas en existencia.
+079|Producto creado: Tortillas de Harina recién hechas, precio quince lempiras el paquete.
+080|Producto creado: Pollo Entero Fresco, precio noventa y cinco lempiras, ocho unidades refrigeradas.
+
+# Fluidez conversacional, preguntas y acentos del español latinoamericano
+081|¿Quieres agregar otro producto más antes de cerrar la factura?
+082|¿Prefieres pagar en efectivo, por transferencia o anotarlo como fiado al cliente?
+083|¿Deseas incluir dirección de envío o el Registro Tributario Nacional en la factura?
+084|Ya eliminé el artículo seleccionado y dejé los demás intactos en tu carrito.
+085|Tu resumen de hoy muestra cinco ventas realizadas y dos gastos menores.
+086|El cliente Juan Pérez tiene un saldo pendiente de ciento cincuenta lempiras.
+087|La clienta María López acaba de abonar cien lempiras a su cuenta.
+088|Recuerda revisar tus productos próximos a vencer en la sección de inventario.
+089|El proveedor Distribuidora Central tiene un pedido pendiente de novecientos lempiras.
+090|Acabo de actualizar las existencias de pan de caja, ahora tienes treinta y dos paquetes.
+091|Registré una merma de dos unidades por producto dañado en almacenamiento.
+092|Si necesitas ayuda con los comandos de código, dime ayuda o abre el diccionario de datos.
+093|También puedo ejecutar varias órdenes seguidas, por ejemplo vende dos refrescos y revisa la caja.
+094|El modo diccionario traduce palabras clave personalizadas como chesco o soda a tus productos reales.
+095|Mientras me hablas puedes tocar el botón rojo de parar en cualquier momento.
+096|Cuando termines de dictar, confirmaré el total antes de guardar los cambios en tu negocio.
+097|Excelente venta, el margen de ganancia de hoy va superando el promedio de la semana pasada.
+098|Ten cuidado, queda muy poca existencia de huevos blancos, solo seis cajas disponibles.
+099|Ya guardé el gasto de doscientos lempiras por pago de energía eléctrica.
+100|Ya anoté el ingreso de ochocientos cincuenta lempiras por servicio técnico.
+
+# Fonética rica (combinaciones raras: rr, ñ, ch, ll, x, z, gü, j, k, w)
+101|El carro de reparto llegó rápido al barrio con treinta cajas de cerveza y refrescos.
+102|Mañana por la mañana ordenaremos los pequeños frascos de piña, champú y pañuelos.
+103|Chocolates, chicles, churros y galletas crujientes en el estante derecho del mostrador.
+104|Llueve fuerte en la calle, así que guardamos las bolsas de harina lejos de la humedad.
+105|El examen semanal de inventario exige exactitud en cada etiqueta y código de barras.
+106|Zanahorias frescas, zumo de limón y azúcar blanca en paquetes sellados al vacío.
+107|Agüita helada, pingüinos de chocolate y un paraguas pequeño para la temporada de lluvias.
+108|Jueves y viernes son los días de mayor movimiento comercial en la tienda del vecindario.
+109|Kilogramos exactos de queso seco, jamón ahumado, yogur natural y kiwi importado.
+110|Los pedidos por WhatsApp se despachan con ubicación exacta y comprobante digital al instante.
+111|Verificar el inventario físico cada quincena evita pérdidas invisibles y desabastecimiento.
+112|El precio unitario incluye el impuesto sobre ventas cuando el cliente solicita factura legal.
+113|¿Deseas aplicar algún descuento especial o mantener el precio regular de catálogo?
+114|Perfecto, acabo de sincronizar la venta con tu reporte mensual de utilidades y costos.
+115|No hay problema, dime exactamente qué producto quieres corregir o quitar de la lista.
+116|Excelente decisión, mantener tu flujo de caja ordenado hace crecer tu emprendimiento cada día.
+117|Todo listo por ahora. Cuando me necesites nuevamente, solo toca el botón verde de asistente.
+118|Aquí sigo pendiente de tu negocio, lista para trabajar contigo en cualquier momento.
+119|Buenas tardes, ¿en qué te ayudo hoy? ¿Registramos una venta, un gasto o creamos un producto?
+120|¡Mucho éxito en tus ventas de hoy! Estoy lista para escucharte cuando quieras.

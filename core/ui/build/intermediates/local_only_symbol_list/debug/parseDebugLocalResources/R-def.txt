@@ -1,3 +1,7 @@
 R_DEF: Internal format may change without notice
 local
 drawable candado
+drawable imagen_cabecera_metas
+drawable imagen_cabecera_perfil
+drawable imagen_cabecera_servicios
+drawable logo_cresi_pdf

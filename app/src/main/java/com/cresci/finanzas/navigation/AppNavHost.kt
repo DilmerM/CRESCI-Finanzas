@@ -1,6 +1,12 @@
 package com.cresci.finanzas.navigation
 
+import android.Manifest
+import android.content.Context
+import android.content.pm.PackageManager
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
 import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
@@ -12,14 +18,33 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Mic
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.sp
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -53,6 +78,8 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.cresci.finanzas.audio.AssistantIntroPlayer
+import com.cresci.finanzas.audio.CresciVoiceAssistantController
+import com.cresci.finanzas.audio.VoiceCommandConfirmSheet
 import kotlinx.coroutines.delay
 import kotlin.math.PI
 import kotlin.math.sin
@@ -70,8 +97,11 @@ import com.cresci.finanzas.core.model.CurrencyConfig
 import com.cresci.finanzas.core.ui.CajaTourStep
 import com.cresci.finanzas.core.ui.LocalActiveCurrency
 import com.cresci.finanzas.core.ui.TourSkipButton
+import com.cresci.finanzas.feature.asistente.AgentScreenDestination
 import com.cresci.finanzas.feature.asistente.AsistenteScreen
+import com.cresci.finanzas.feature.asistente.AsistenteViewModel
 import com.cresci.finanzas.feature.auth.AuthScreen
+import com.cresci.finanzas.feature.auth.viewmodel.AuthSessionViewModel
 import com.cresci.finanzas.feature.caja.CajaScreen
 import com.cresci.finanzas.feature.caja.CajaViewModel
 import com.cresci.finanzas.feature.fiados.ClienteDetailScreen
@@ -82,6 +112,7 @@ import com.cresci.finanzas.feature.proveedores.ProveedoresScreen
 import com.cresci.finanzas.feature.reportes.ReportesScreen
 import com.cresci.finanzas.ui.caja.IngresoInventarioScreen
 import com.cresci.finanzas.ui.caja.VentaProductosScreen
+import com.cresci.finanzas.ui.facturacion.FacturacionScreen
 import com.cresci.finanzas.ui.metas.MetasScreen
 import com.cresci.finanzas.ui.perfil.PerfilScreen
 import com.cresci.finanzas.ui.servicios.ServiciosScreen
@@ -111,6 +142,13 @@ sealed class AppRoute(val route: String) {
 private enum class CajaOverlayScreen {
     INGRESO_INVENTARIO,
     VENTA_PRODUCTOS,
+    SERVICIO_FIADOS,
+    SERVICIO_INVENTARIO,
+    SERVICIO_PROVEEDORES,
+    SERVICIO_REPORTES,
+    SERVICIO_FACTURACION,
+    SERVICIO_ASISTENTE,
+    SERVICIO_NOTIFICACIONES,
 }
 
 @Composable
@@ -122,15 +160,44 @@ fun AppNavHost(
     val currentDestination = navBackStackEntry?.destination
     val activeCurrency by CurrencyConfig.currentCurrencyFlow.collectAsState()
 
-    var isPremium by rememberSaveable { mutableStateOf(false) }
+    val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
+    val prefs = remember(context) {
+        context.getSharedPreferences("cresci_prefs", Context.MODE_PRIVATE)
+    }
+
+    var isPremium by remember { mutableStateOf(prefs.getBoolean("is_premium_active", false)) }
+    var openPixelPayFromExternal by remember { mutableStateOf(false) }
     var activeTabIndex by rememberSaveable { mutableIntStateOf(0) }
     val visitedTabs = remember { mutableStateListOf(true, false, false, false) }
     var activeOverlay by rememberSaveable { mutableStateOf<CajaOverlayScreen?>(null) }
 
+    val setPremiumActive: (Boolean) -> Unit = { active ->
+        isPremium = active
+        prefs.edit().putBoolean("is_premium_active", active).apply()
+    }
+
     val cajaViewModel: CajaViewModel = koinViewModel()
     val fiadosViewModel: FiadosViewModel = koinViewModel()
+    val asistenteViewModel: AsistenteViewModel = koinViewModel()
+    val authViewModel: AuthSessionViewModel = koinViewModel()
+    val authSession by authViewModel.sessionState.collectAsState()
+    val isAuthUnlocked = authSession.isLoggedIn && authSession.isBiometricCompletedForCurrentSession
+    var splashCompleted by rememberSaveable { mutableStateOf(false) }
+    var skipSplashOnAuth by remember { mutableStateOf(false) }
+    val showAuthFlow = !isAuthUnlocked || !splashCompleted
 
     val isOnHomeTabs = currentDestination?.route == AppRoute.Caja.route
+
+    val navigateToSubscriptionCheckout: () -> Unit = {
+        activeOverlay = null
+        visitedTabs[3] = true
+        activeTabIndex = 3
+        if (!isOnHomeTabs) {
+            navController.popBackStack(AppRoute.Caja.route, inclusive = false)
+        }
+        openPixelPayFromExternal = true
+    }
 
     // El índice activo cambia en el mismo frame sin esperar reconstrucciones de Navigation Compose
     val selectedIndex = when {
@@ -147,7 +214,8 @@ fun AppNavHost(
         else -> 0
     }
 
-    val showBottomBar = currentDestination?.route != AppRoute.Auth.route &&
+    val showBottomBar = !showAuthFlow &&
+            currentDestination?.route != AppRoute.Auth.route &&
             currentDestination?.route != AppRoute.ClienteDetail.route &&
             currentDestination?.route != AppRoute.IngresoInventario.route &&
             currentDestination?.route != AppRoute.VentaProductos.route
@@ -155,11 +223,165 @@ fun AppNavHost(
     BackHandler(enabled = activeOverlay == null && isOnHomeTabs && activeTabIndex != 0) {
         activeTabIndex = 0
     }
-
-    val context = LocalContext.current
-    val lifecycleOwner = LocalLifecycleOwner.current
     val introPlayer = remember(context) { AssistantIntroPlayer(context) }
     val introState by introPlayer.state.collectAsState()
+
+    var showVoiceNewBadge by remember {
+        mutableStateOf(!prefs.getBoolean("voice_assistant_used", false))
+    }
+    val voiceController = remember(context) {
+        CresciVoiceAssistantController(
+            context = context,
+            onRecognized = { recognized ->
+                asistenteViewModel.submitVoiceCommand(recognized)
+            },
+        )
+    }
+    val voiceState by voiceController.state.collectAsState()
+    val activeVoiceSpokenText by asistenteViewModel.activeVoiceSpokenText.collectAsState()
+    val activeVoiceMessage by asistenteViewModel.activeVoiceMessage.collectAsState()
+    val agentCart by asistenteViewModel.agentCart.collectAsState()
+    val isAgentSpeaking by asistenteViewModel.isSpeaking.collectAsState()
+    val isTtsEnabled by asistenteViewModel.isTtsEnabled.collectAsState()
+    val isAudioFirstMode by asistenteViewModel.isAudioFirstMode.collectAsState()
+    val autoListenAfterSpeech by asistenteViewModel.autoListenAfterSpeech.collectAsState()
+
+    val micPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission(),
+    ) { granted ->
+        if (granted) {
+            showVoiceNewBadge = false
+            prefs.edit().putBoolean("voice_assistant_used", true).apply()
+            voiceController.startListening()
+        }
+    }
+
+    val startOrStopVoice: () -> Unit = {
+        asistenteViewModel.stopSpeaking()
+        if (voiceState.isListening) {
+            voiceController.stopListening()
+        } else {
+            val hasMicPermission = ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.RECORD_AUDIO,
+            ) == PackageManager.PERMISSION_GRANTED
+            if (hasMicPermission) {
+                showVoiceNewBadge = false
+                prefs.edit().putBoolean("voice_assistant_used", true).apply()
+                voiceController.startListening()
+            } else {
+                micPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+            }
+        }
+    }
+
+    LaunchedEffect(asistenteViewModel) {
+        asistenteViewModel.voiceFollowUpTrigger.collect {
+            delay(350)
+            if (asistenteViewModel.activeVoiceSpokenText.value != null && !voiceController.state.value.isListening) {
+                val hasMicPermission = ContextCompat.checkSelfPermission(
+                    context,
+                    Manifest.permission.RECORD_AUDIO,
+                ) == PackageManager.PERMISSION_GRANTED
+                if (hasMicPermission) {
+                    voiceController.startListening()
+                }
+            }
+        }
+    }
+
+    LaunchedEffect(asistenteViewModel) {
+        asistenteViewModel.navigationEvents.collect { dest ->
+            asistenteViewModel.dismissVoiceOverlayUiOnly()
+            if (currentDestination?.route != AppRoute.Caja.route) {
+                navController.popBackStack(AppRoute.Caja.route, inclusive = false)
+            }
+            when (dest) {
+                AgentScreenDestination.CAJA -> {
+                    activeOverlay = null
+                    visitedTabs[0] = true
+                    activeTabIndex = 0
+                }
+                AgentScreenDestination.METAS -> {
+                    activeOverlay = null
+                    visitedTabs[1] = true
+                    activeTabIndex = 1
+                }
+                AgentScreenDestination.SERVICIOS -> {
+                    activeOverlay = null
+                    visitedTabs[2] = true
+                    activeTabIndex = 2
+                }
+                AgentScreenDestination.PERFIL -> {
+                    activeOverlay = null
+                    visitedTabs[3] = true
+                    activeTabIndex = 3
+                }
+                AgentScreenDestination.FIADOS -> {
+                    visitedTabs[2] = true
+                    activeTabIndex = 2
+                    activeOverlay = CajaOverlayScreen.SERVICIO_FIADOS
+                }
+                AgentScreenDestination.INVENTARIO -> {
+                    visitedTabs[2] = true
+                    activeTabIndex = 2
+                    activeOverlay = CajaOverlayScreen.SERVICIO_INVENTARIO
+                }
+                AgentScreenDestination.PROVEEDORES -> {
+                    visitedTabs[2] = true
+                    activeTabIndex = 2
+                    activeOverlay = CajaOverlayScreen.SERVICIO_PROVEEDORES
+                }
+                AgentScreenDestination.REPORTES -> {
+                    visitedTabs[2] = true
+                    activeTabIndex = 2
+                    activeOverlay = CajaOverlayScreen.SERVICIO_REPORTES
+                }
+                AgentScreenDestination.FACTURACION -> {
+                    visitedTabs[2] = true
+                    activeTabIndex = 2
+                    activeOverlay = CajaOverlayScreen.SERVICIO_FACTURACION
+                }
+                AgentScreenDestination.NOTIFICACIONES -> {
+                    visitedTabs[3] = true
+                    activeTabIndex = 3
+                    activeOverlay = CajaOverlayScreen.SERVICIO_NOTIFICACIONES
+                }
+                AgentScreenDestination.INGRESO_INVENTARIO -> {
+                    visitedTabs[0] = true
+                    activeTabIndex = 0
+                    activeOverlay = CajaOverlayScreen.INGRESO_INVENTARIO
+                }
+                AgentScreenDestination.VENTA_RAPIDA -> {
+                    visitedTabs[0] = true
+                    activeTabIndex = 0
+                    activeOverlay = CajaOverlayScreen.VENTA_PRODUCTOS
+                }
+            }
+        }
+    }
+
+    DisposableEffect(voiceController) {
+        onDispose {
+            voiceController.release()
+        }
+    }
+
+    var previousIsPremium by remember { mutableStateOf(isPremium) }
+    LaunchedEffect(isPremium) {
+        val wasPremium = previousIsPremium
+        previousIsPremium = isPremium
+        if (!wasPremium && isPremium) {
+            val alreadyPlayedPremium = prefs.getBoolean("premium_audio_played_once", false)
+            if (!alreadyPlayedPremium) {
+                prefs.edit().putBoolean("premium_audio_played_once", true).apply()
+                introPlayer.startCustomAudio(
+                    rawResId = com.cresci.finanzas.R.raw.voz_bienvenido_cresci_premium,
+                    enableTour = false,
+                )
+            }
+        }
+    }
 
     DisposableEffect(lifecycleOwner, introPlayer) {
         val observer = LifecycleEventObserver { _, event ->
@@ -174,18 +396,23 @@ fun AppNavHost(
         }
     }
 
-    LaunchedEffect(isOnHomeTabs, showBottomBar, activeOverlay) {
-        if (!isOnHomeTabs || !showBottomBar || activeOverlay != null) {
+    LaunchedEffect(isOnHomeTabs, showBottomBar, activeOverlay, showAuthFlow) {
+        if (showAuthFlow || !isOnHomeTabs || !showBottomBar || activeOverlay != null) {
             introPlayer.pause()
         } else if (!introPlayer.hasTriggeredThisSession) {
-            delay(450L)
-            introPlayer.startIntro()
+            val alreadyPlayedIntro = prefs.getBoolean("intro_audio_played_once", false)
+            if (!alreadyPlayedIntro) {
+                delay(450L)
+                prefs.edit().putBoolean("intro_audio_played_once", true).apply()
+                introPlayer.startIntro()
+            }
         }
     }
 
     var stableHomeBottomPadding by remember { mutableStateOf(0.dp) }
     val activeTourStep = if (
         introState.isAudioMode &&
+        introState.isTourEnabled &&
         isOnHomeTabs &&
         showBottomBar &&
         activeTabIndex == 0 &&
@@ -197,7 +424,17 @@ fun AppNavHost(
     }
 
     CompositionLocalProvider(LocalActiveCurrency provides activeCurrency) {
-        Box(modifier = Modifier.fillMaxSize()) {
+        if (showAuthFlow) {
+            AuthScreen(
+                skipSplashToWelcome = skipSplashOnAuth,
+                viewModel = authViewModel,
+                onAuthSuccess = {
+                    skipSplashOnAuth = false
+                    splashCompleted = true
+                },
+            )
+        } else {
+            Box(modifier = Modifier.fillMaxSize()) {
             Scaffold(
                 containerColor = Color(0xFFF8FAFC),
                 bottomBar = {
@@ -216,19 +453,16 @@ fun AppNavHost(
                                     }
                                 },
                                 isPremium = isPremium,
-                                onAssistantClick = {
-                                    if (currentDestination?.route != AppRoute.Asistente.route) {
-                                        navController.navigate(AppRoute.Asistente.route) {
-                                            launchSingleTop = true
-                                        }
-                                    }
-                                },
+                                onAssistantClick = { startOrStopVoice() },
                                 isAudioIntroMode = introState.isAudioMode,
                                 isAudioPlaying = introState.isPlaying,
                                 audioProgress = introState.progress,
                                 onToggleAudioPlayPause = introPlayer::togglePlayPause,
                                 skipOutroEmoji = introState.wasSkipped,
                                 highlightTourPulse = activeTourStep == CajaTourStep.PREMIUM_ASSISTANT,
+                                showNewBadge = showVoiceNewBadge,
+                                isVoiceListening = voiceState.isListening,
+                                onStopVoiceListening = voiceController::stopListening,
                             )
                         }
                     }
@@ -278,9 +512,12 @@ fun AppNavHost(
                     popExitTransition  = { ExitTransition.None },
                 ) {
                     composable(AppRoute.Auth.route) {
-                        Box(modifier = Modifier.fillMaxSize().padding(bottom = bottomPadding)) {
+                        Box(modifier = Modifier.fillMaxSize()) {
                             AuthScreen(
+                                skipSplashToWelcome = skipSplashOnAuth,
+                                viewModel = authViewModel,
                                 onAuthSuccess = {
+                                    skipSplashOnAuth = false
                                     navController.navigate(AppRoute.Caja.route) {
                                         popUpTo(AppRoute.Auth.route) { inclusive = true }
                                     }
@@ -319,21 +556,30 @@ fun AppNavHost(
                                 {
                                     ServiciosScreen(
                                         isPremium = isPremium,
-                                        onTogglePremium = { isPremium = !isPremium },
                                         bottomContentPadding = stableHomeBottomPadding,
-                                        onNavigateToFiados = { navController.navigate(AppRoute.Fiados.route) },
-                                        onNavigateToInventario = { navController.navigate(AppRoute.Inventario.route) },
-                                        onNavigateToProveedores = { navController.navigate(AppRoute.Proveedores.route) },
-                                        onNavigateToReportes = { navController.navigate(AppRoute.Reportes.route) },
-                                        onNavigateToAsistente = {
-                                            navController.navigate(AppRoute.Asistente.route)
-                                        }
+                                        onNavigateToFiados = { activeOverlay = CajaOverlayScreen.SERVICIO_FIADOS },
+                                        onNavigateToInventario = { activeOverlay = CajaOverlayScreen.SERVICIO_INVENTARIO },
+                                        onNavigateToProveedores = { activeOverlay = CajaOverlayScreen.SERVICIO_PROVEEDORES },
+                                        onNavigateToReportes = { activeOverlay = CajaOverlayScreen.SERVICIO_REPORTES },
+                                        onNavigateToFacturacion = { activeOverlay = CajaOverlayScreen.SERVICIO_FACTURACION },
+                                        onNavigateToAsistente = { activeOverlay = CajaOverlayScreen.SERVICIO_ASISTENTE },
+                                        onNavigateToSubscription = navigateToSubscriptionCheckout,
                                     )
                                 },
                                 {
                                     PerfilScreen(
                                         isPremium = isPremium,
-                                        onTogglePremium = { isPremium = !isPremium },
+                                        onActivatePremium = { setPremiumActive(true) },
+                                        onCancelPremium = { setPremiumActive(false) },
+                                        onNavigateToNotificaciones = { activeOverlay = CajaOverlayScreen.SERVICIO_NOTIFICACIONES },
+                                        onLogout = {
+                                            authViewModel.logout()
+                                            activeOverlay = null
+                                            activeTabIndex = 0
+                                            skipSplashOnAuth = true
+                                        },
+                                        openPixelPayImmediately = openPixelPayFromExternal,
+                                        onPixelPaySheetConsumed = { openPixelPayFromExternal = false },
                                         bottomContentPadding = stableHomeBottomPadding
                                     )
                                 }
@@ -367,7 +613,10 @@ fun AppNavHost(
                         Box(modifier = Modifier.fillMaxSize().padding(bottom = bottomPadding)) {
                             AsistenteScreen(
                                 isPremium = isPremium,
-                                onTogglePremium = { isPremium = !isPremium },
+                                onTogglePremium = navigateToSubscriptionCheckout,
+                                isVoiceListening = voiceState.isListening,
+                                onVoiceButtonClick = startOrStopVoice,
+                                viewModel = asistenteViewModel,
                             )
                         }
                     }
@@ -384,6 +633,7 @@ fun AppNavHost(
                                 onNavigateToCliente = { customerId ->
                                     navController.navigate(AppRoute.ClienteDetail.createRoute(customerId))
                                 },
+                                onNavigateUp = { navController.popBackStack() },
                                 viewModel = fiadosViewModel,
                             )
                         }
@@ -416,7 +666,7 @@ fun AppNavHost(
                         Box(modifier = Modifier.fillMaxSize().padding(bottom = bottomPadding)) {
                             InventarioScreen(
                                 isPremium = isPremium,
-                                onTogglePremium = { isPremium = !isPremium },
+                                onTogglePremium = navigateToSubscriptionCheckout,
                                 onNavigateUp = { navController.popBackStack() }
                             )
                         }
@@ -444,7 +694,9 @@ fun AppNavHost(
                         popExitTransition = subscreenPopExit
                     ) {
                         Box(modifier = Modifier.fillMaxSize().padding(bottom = bottomPadding)) {
-                            ReportesScreen()
+                            ReportesScreen(
+                                onNavigateUp = { navController.popBackStack() },
+                            )
                         }
                     }
 
@@ -480,7 +732,7 @@ fun AppNavHost(
                 }
             }
 
-            if (introState.isAudioMode && isOnHomeTabs && activeTabIndex != 0 && activeOverlay == null) {
+            if (introState.isAudioMode && introState.isTourEnabled && isOnHomeTabs && activeTabIndex != 0 && activeOverlay == null) {
                 TourSkipButton(
                     onClick = introPlayer::skipIntro,
                     modifier = Modifier
@@ -490,12 +742,120 @@ fun AppNavHost(
                 )
             }
 
+            if (showBottomBar && (voiceState.isListening || voiceState.errorMessage != null)) {
+                val isListeningNow = voiceState.isListening
+                val pillText = if (isListeningNow) {
+                    voiceState.partialText.ifBlank { "Escuchando... di ej. \"vender 20 botellas de agua\"" }
+                } else {
+                    voiceState.errorMessage.orEmpty()
+                }
+                Surface(
+                    shape = RoundedCornerShape(18.dp),
+                    color = if (isListeningNow) Color(0xFF0B3D63) else Color(0xFFFEF2F2),
+                    border = BorderStroke(
+                        1.dp,
+                        if (isListeningNow) Color(0xFF2CA547).copy(alpha = 0.7f) else Color(0xFFE53935).copy(alpha = 0.4f),
+                    ),
+                    shadowElevation = 6.dp,
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .padding(
+                            start = 18.dp,
+                            end = 18.dp,
+                            bottom = stableHomeBottomPadding + 8.dp,
+                        )
+                        .clickable {
+                            if (isListeningNow) {
+                                voiceController.stopListening()
+                            } else {
+                                voiceController.clearError()
+                            }
+                        },
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Icon(
+                            imageVector = if (isListeningNow) Icons.Filled.Mic else Icons.Filled.Close,
+                            contentDescription = null,
+                            tint = if (isListeningNow) Color(0xFF38C158) else Color(0xFFE53935),
+                            modifier = Modifier.size(16.dp),
+                        )
+                        Text(
+                            text = pillText,
+                            color = if (isListeningNow) Color.White else Color(0xFFE53935),
+                            fontSize = 12.5.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false),
+                        )
+                    }
+                }
+            }
+
             // Capa emergente sobre la barra de navegación inferior con animación tipo ola acuosa fluida.
             LiquidWaveOverlayHost(
                 targetOverlay = activeOverlay,
                 onDismiss = { activeOverlay = null },
                 cajaViewModel = cajaViewModel,
+                fiadosViewModel = fiadosViewModel,
+                asistenteViewModel = asistenteViewModel,
+                isVoiceListening = voiceState.isListening,
+                onVoiceButtonClick = startOrStopVoice,
+                isPremium = isPremium,
+                onTogglePremium = navigateToSubscriptionCheckout,
+                onNavigateToCliente = { customerId ->
+                    activeOverlay = null
+                    navController.navigate(AppRoute.ClienteDetail.createRoute(customerId))
+                },
             )
+
+            activeVoiceSpokenText?.let { spoken ->
+                VoiceCommandConfirmSheet(
+                    spokenText = spoken,
+                    message = activeVoiceMessage,
+                    agentCart = agentCart,
+                    isSpeaking = isAgentSpeaking,
+                    isVoiceListening = voiceState.isListening,
+                    isTtsEnabled = isTtsEnabled,
+                    isAudioFirstMode = isAudioFirstMode,
+                    autoListenAfterSpeech = autoListenAfterSpeech,
+                    onToggleTts = { asistenteViewModel.toggleTtsEnabled() },
+                    onToggleAudioFirstMode = { asistenteViewModel.toggleAudioFirstMode() },
+                    onToggleAutoListen = { asistenteViewModel.toggleAutoListenAfterSpeech() },
+                    onStopSpeaking = { asistenteViewModel.stopSpeaking() },
+                    onReplayVoice = { asistenteViewModel.replayActiveVoiceMessage() },
+                    onConfirm = { msgId -> asistenteViewModel.confirmAction(msgId) },
+                    onRemoveCartItem = { prodId -> asistenteViewModel.removeFromAgentCart(prodId) },
+                    onCheckoutCart = { asistenteViewModel.checkoutAgentCart() },
+                    onClearCart = { asistenteViewModel.clearAgentCart() },
+                    onRetryVoice = {
+                        asistenteViewModel.stopSpeaking()
+                        startOrStopVoice()
+                    },
+                    onSelectSuggestion = { suggestion ->
+                        asistenteViewModel.submitVoiceCommand(suggestion)
+                    },
+                    onOpenFullAssistant = {
+                        asistenteViewModel.dismissVoiceOverlay()
+                        if (activeOverlay != null) {
+                            activeOverlay = CajaOverlayScreen.SERVICIO_ASISTENTE
+                        } else if (currentDestination?.route != AppRoute.Asistente.route) {
+                            navController.navigate(AppRoute.Asistente.route) {
+                                launchSingleTop = true
+                            }
+                        }
+                    },
+                    onDismiss = {
+                        if (voiceState.isListening) voiceController.stopListening()
+                        asistenteViewModel.dismissVoiceOverlay()
+                    },
+                )
+            }
+            }
         }
     }
 }
@@ -505,6 +865,13 @@ private fun LiquidWaveOverlayHost(
     targetOverlay: CajaOverlayScreen?,
     onDismiss: () -> Unit,
     cajaViewModel: CajaViewModel,
+    fiadosViewModel: FiadosViewModel,
+    asistenteViewModel: AsistenteViewModel,
+    isVoiceListening: Boolean,
+    onVoiceButtonClick: () -> Unit,
+    isPremium: Boolean,
+    onTogglePremium: () -> Unit,
+    onNavigateToCliente: (String) -> Unit,
 ) {
     // Siempre 0f en construcción — la animación de entrada parte desde aquí.
     val waveProgress = remember { Animatable(0f) }
@@ -519,14 +886,13 @@ private fun LiquidWaveOverlayHost(
         if (targetOverlay != null) {
             waveProgress.snapTo(0f)
             displayedOverlay = targetOverlay
-            // Esperar a que termine la primera composición/medición de la pantalla hija
+            // Esperar a que termine la composición, medición e hidratación inicial de la pantalla hija
             // (aún recortada al 100% en progress = 0f) antes de iniciar el reloj de la ola.
-            withFrameNanos { }
-            withFrameNanos { }
+            repeat(3) { withFrameNanos { } }
             waveProgress.animateTo(
                 targetValue = 1f,
                 animationSpec = tween(
-                    durationMillis = 560,
+                    durationMillis = 600,
                     easing = CubicBezierEasing(0.30f, 0.08f, 0.20f, 1f)
                 )
             )
@@ -616,8 +982,121 @@ private fun LiquidWaveOverlayHost(
                 CajaOverlayScreen.VENTA_PRODUCTOS -> {
                     VentaProductosScreen(
                         cajaViewModel = cajaViewModel,
+                        isPremium = isPremium,
                         onNavigateUp = onDismiss,
                     )
+                }
+                CajaOverlayScreen.SERVICIO_FIADOS -> {
+                    val navBottomPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(Color(0xFFF6F8FA))
+                            .statusBarsPadding(),
+                    ) {
+                        FiadosScreen(
+                            onNavigateToCliente = onNavigateToCliente,
+                            onNavigateUp = onDismiss,
+                            bottomContentPadding = navBottomPadding,
+                            viewModel = fiadosViewModel,
+                        )
+                    }
+                }
+                CajaOverlayScreen.SERVICIO_INVENTARIO -> {
+                    val navBottomPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(Color(0xFFF6F8FA))
+                            .statusBarsPadding(),
+                    ) {
+                        InventarioScreen(
+                            isPremium = isPremium,
+                            onTogglePremium = onTogglePremium,
+                            onNavigateUp = onDismiss,
+                            bottomContentPadding = navBottomPadding,
+                        )
+                    }
+                }
+                CajaOverlayScreen.SERVICIO_PROVEEDORES -> {
+                    val navBottomPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(Color(0xFFF6F8FA))
+                            .statusBarsPadding(),
+                    ) {
+                        ProveedoresScreen(
+                            onNavigateUp = onDismiss,
+                            bottomContentPadding = navBottomPadding,
+                        )
+                    }
+                }
+                CajaOverlayScreen.SERVICIO_REPORTES -> {
+                    val navBottomPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(Color(0xFFF6F8FA))
+                            .statusBarsPadding(),
+                    ) {
+                        ReportesScreen(
+                            onNavigateUp = onDismiss,
+                            bottomContentPadding = navBottomPadding,
+                        )
+                    }
+                }
+                CajaOverlayScreen.SERVICIO_FACTURACION -> {
+                    val navBottomPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(Color(0xFFF6F8FA))
+                            .statusBarsPadding(),
+                    ) {
+                        FacturacionScreen(
+                            onNavigateUp = onDismiss,
+                            bottomContentPadding = navBottomPadding,
+                            onRecordIncomeInCaja = { amount, note ->
+                                cajaViewModel.recordMovement(
+                                    type = com.cresci.finanzas.core.model.TransactionType.INCOME,
+                                    amountText = String.format(java.util.Locale.US, "%.2f", amount.amountMinor / 100.0),
+                                    note = note,
+                                )
+                            },
+                        )
+                    }
+                }
+                CajaOverlayScreen.SERVICIO_ASISTENTE -> {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(Color(0xFFF6F8FA))
+                            .navigationBarsPadding(),
+                    ) {
+                        AsistenteScreen(
+                            onNavigateUp = onDismiss,
+                            isPremium = isPremium,
+                            onTogglePremium = onTogglePremium,
+                            isVoiceListening = isVoiceListening,
+                            onVoiceButtonClick = onVoiceButtonClick,
+                            viewModel = asistenteViewModel,
+                        )
+                    }
+                }
+                CajaOverlayScreen.SERVICIO_NOTIFICACIONES -> {
+                    val navBottomPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(Color(0xFFF6F8FA))
+                            .statusBarsPadding(),
+                    ) {
+                        com.cresci.finanzas.ui.perfil.NotificacionesScreen(
+                            onNavigateUp = onDismiss,
+                            bottomContentPadding = navBottomPadding,
+                        )
+                    }
                 }
             }
         }

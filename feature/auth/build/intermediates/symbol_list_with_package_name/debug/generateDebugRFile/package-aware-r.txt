@@ -1,1 +1,4 @@
 com.cresci.finanzas.feature.auth
+drawable logo_cresci
+drawable onboarding_monedas
+drawable onboarding_telefono_check

@@ -10,6 +10,8 @@ val reportesModule = module {
             transactionRepository = get(),
             customerRepository = get(),
             receivableRepository = get(),
+            productRepository = get(),
+            stockMovementRepository = get(),
             businessId = "demo-business",
         )
     }

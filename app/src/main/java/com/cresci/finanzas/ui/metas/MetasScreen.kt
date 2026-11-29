@@ -121,6 +121,8 @@ fun MetasScreen(
                     eyebrow = "Planificación CRESCI",
                     title = "Metas de Ahorro",
                     subtitle = "Fija objetivos y supervisa tu progreso",
+                    imageRes = com.cresci.finanzas.core.ui.R.drawable.imagen_cabecera_metas,
+                    imageDescription = "Metas de Ahorro",
                 )
                 Spacer(modifier = Modifier.height(4.dp))
             }
@@ -334,36 +336,53 @@ fun MetasScreen(
     }
 
     if (showCreateDialog) {
-        AlertDialog(
-            onDismissRequest = { showCreateDialog = false },
-            title = {
-                Text("Crear Nueva Meta", fontWeight = FontWeight.Bold, color = CresciNavy)
-            },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    OutlinedTextField(
-                        value = newTitle,
-                        onValueChange = { newTitle = it },
-                        label = { Text("Nombre de la meta") },
-                        placeholder = { Text("Ej: Ahorro para aguinaldos") },
-                        modifier = Modifier.fillMaxWidth(),
-                        singleLine = true
-                    )
-                    OutlinedTextField(
-                        value = newTarget,
-                        onValueChange = { newTarget = it },
-                        label = { Text("Monto objetivo (${activeCurrency.code})") },
-                        placeholder = { Text("15000") },
-                        modifier = Modifier.fillMaxWidth(),
-                        singleLine = true
-                    )
-                }
-            },
-            confirmButton = {
-                Button(
+        com.cresci.finanzas.core.ui.CresciModalBottomSheet(
+            onDismiss = { showCreateDialog = false },
+        ) { dismissSmoothly ->
+            Text(
+                text = "Crear Nueva Meta",
+                fontSize = 20.sp,
+                fontWeight = FontWeight.ExtraBold,
+                color = CresciNavy,
+            )
+            OutlinedTextField(
+                value = newTitle,
+                onValueChange = { newTitle = it },
+                label = { Text("Nombre de la meta") },
+                placeholder = { Text("Ej: Ahorro para aguinaldos") },
+                shape = RoundedCornerShape(14.dp),
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true,
+            )
+            OutlinedTextField(
+                value = newTarget,
+                onValueChange = { newTarget = it },
+                label = { Text("Monto objetivo (${activeCurrency.code})") },
+                placeholder = { Text("15000") },
+                shape = RoundedCornerShape(14.dp),
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true,
+            )
+            val amount = newTarget.toDoubleOrNull() ?: 0.0
+            val canCreate = newTitle.isNotBlank() && amount > 0.0
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                com.cresci.finanzas.core.ui.CresciTactileButton(
+                    text = "Cancelar",
+                    onClick = dismissSmoothly,
+                    surfaceGradient = com.cresci.finanzas.core.ui.CresciTactileDefaults.NeutralGradient,
+                    extrusionColor = com.cresci.finanzas.core.ui.CresciTactileDefaults.NeutralExtrusion,
+                    textColor = com.cresci.finanzas.core.ui.CresciTactileDefaults.NeutralText,
+                    modifier = Modifier.weight(1f),
+                    fillMaxWidth = true,
+                )
+                com.cresci.finanzas.core.ui.CresciTactileButton(
+                    text = "Crear Meta",
+                    enabled = canCreate,
                     onClick = {
-                        val amount = newTarget.toDoubleOrNull() ?: 0.0
-                        if (newTitle.isNotBlank() && amount > 0) {
+                        if (canCreate) {
                             goals.add(
                                 MetaItem(
                                     id = System.currentTimeMillis().toString(),
@@ -371,24 +390,18 @@ fun MetasScreen(
                                     targetAmount = amount,
                                     currentAmount = 0.0,
                                     dateLimit = "Próximo semestre",
-                                    category = "General"
+                                    category = "General",
                                 )
                             )
                             newTitle = ""
                             newTarget = ""
-                            showCreateDialog = false
+                            dismissSmoothly()
                         }
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = CresciGreen)
-                ) {
-                    Text("Crear Meta", color = CresciWhite)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showCreateDialog = false }) {
-                    Text("Cancelar", color = CresciNavy)
-                }
+                    modifier = Modifier.weight(1f),
+                    fillMaxWidth = true,
+                )
             }
-        )
+        }
     }
 }

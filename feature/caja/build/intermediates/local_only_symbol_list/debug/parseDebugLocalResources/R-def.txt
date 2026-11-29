@@ -4,4 +4,5 @@ drawable gasto
 drawable imagen_cabecera_caja
 drawable ingreso
 drawable inventario
+drawable logo_cresi
 drawable ventas
