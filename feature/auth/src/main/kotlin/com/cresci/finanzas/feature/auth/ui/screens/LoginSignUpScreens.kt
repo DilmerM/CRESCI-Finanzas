@@ -11,6 +11,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Fingerprint
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -21,11 +23,15 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLinkStyles
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.withLink
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import com.cresci.finanzas.feature.auth.theme.FinWiseColors
@@ -161,6 +167,9 @@ fun FinWiseLoginScreen(
     }
 }
 
+private const val TERMS_AND_PRIVACY_URL =
+    "https://docs.google.com/document/d/1PQaHX3wIe8x0BchR9djX9LADm7bEmYAFbgqORTtre2Q/edit?usp=sharing"
+
 /**
  * 3.0-A-2 (Crear cuenta)
  */
@@ -175,6 +184,7 @@ fun FinWiseSignUpScreen(
         birthDate: String,
         password: String,
         confirmPassword: String,
+        acceptedTerms: Boolean,
     ) -> Unit,
     onGoToLogin: () -> Unit,
 ) {
@@ -184,6 +194,31 @@ fun FinWiseSignUpScreen(
     var birthDate by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var confirmPassword by remember { mutableStateOf("") }
+    var acceptedTerms by remember { mutableStateOf(false) }
+    val uriHandler = LocalUriHandler.current
+    val policyAnnotatedText = remember(uriHandler) {
+        buildAnnotatedString {
+            append("Acepto los ")
+            withLink(
+                LinkAnnotation.Url(
+                    url = TERMS_AND_PRIVACY_URL,
+                    styles = TextLinkStyles(
+                        style = SpanStyle(
+                            color = FinWiseColors.MintPrimary,
+                            fontWeight = FontWeight.Bold,
+                            textDecoration = TextDecoration.Underline,
+                        ),
+                    ),
+                    linkInteractionListener = {
+                        runCatching { uriHandler.openUri(TERMS_AND_PRIVACY_URL) }
+                    },
+                ),
+            ) {
+                append("Términos de uso y Política de privacidad")
+            }
+            append(".")
+        }
+    }
 
     FinWiseSplitScreenScaffold(
         title = "Crear cuenta",
@@ -251,24 +286,40 @@ fun FinWiseSignUpScreen(
             keyboardType = KeyboardType.Password,
         )
 
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(12.dp))
 
-        Text(
-            text = "Al continuar, aceptas los Términos de uso y la Política de privacidad.",
-            style = MaterialTheme.typography.bodySmall,
-            color = FinWiseColors.InkMuted,
-            textAlign = TextAlign.Center,
+        Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 8.dp),
-        )
+                .padding(horizontal = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Checkbox(
+                checked = acceptedTerms,
+                onCheckedChange = { acceptedTerms = it },
+                colors = CheckboxDefaults.colors(
+                    checkedColor = FinWiseColors.MintPrimary,
+                    uncheckedColor = FinWiseColors.InkMuted,
+                    checkmarkColor = FinWiseColors.PureWhite,
+                ),
+            )
+            Text(
+                text = policyAnnotatedText,
+                style = MaterialTheme.typography.bodySmall,
+                color = FinWiseColors.InkDark,
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(end = 6.dp),
+            )
+        }
 
-        Spacer(modifier = Modifier.height(18.dp))
+        Spacer(modifier = Modifier.height(16.dp))
 
         FinWisePrimaryButton(
             text = "Registrarse",
+            enabled = acceptedTerms,
             onClick = {
-                onSignUpSubmit(fullName, email, phone, birthDate, password, confirmPassword)
+                onSignUpSubmit(fullName, email, phone, birthDate, password, confirmPassword, acceptedTerms)
             },
         )
 

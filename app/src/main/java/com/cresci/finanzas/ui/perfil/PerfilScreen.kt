@@ -216,7 +216,7 @@ fun PerfilScreen(
 
             // Suscripción CRESCI — Único punto de pago/cancelación con PixelPay
             item {
-                val premiumPriceLabel = "${activeCurrency.symbol} 199.00"
+                val premiumPriceLabel = "${activeCurrency.symbol} 150.00"
                 Card(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -628,7 +628,7 @@ fun PerfilScreen(
     if (showPixelPaySheet) {
         PixelPaySandboxBottomSheet(
             defaultHolderName = userName,
-            amountLabel = "${activeCurrency.symbol} 199.00",
+            amountLabel = "${activeCurrency.symbol} 150.00",
             onDismiss = { showPixelPaySheet = false },
             onPaymentSuccess = { receipt ->
                 lastPixelPayTxId = receipt.transactionId

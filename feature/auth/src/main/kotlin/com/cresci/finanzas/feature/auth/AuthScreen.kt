@@ -266,8 +266,8 @@ fun AuthScreen(
                         viewModel.clearFeedback()
                         popWithWave()
                     },
-                    onSignUpSubmit = { fullName, email, phone, birthDate, password, confirmPassword ->
-                        if (viewModel.register(fullName, email, phone, birthDate, password, confirmPassword)) {
+                    onSignUpSubmit = { fullName, email, phone, birthDate, password, confirmPassword, acceptedTerms ->
+                        if (viewModel.register(fullName, email, phone, birthDate, password, confirmPassword, acceptedTerms)) {
                             // Regla obligatoria: primer ingreso tras crear cuenta pide huella (3.3-A)
                             pushWithWave(FinWiseAuthRoute.BiometricSecurity, false)
                         }

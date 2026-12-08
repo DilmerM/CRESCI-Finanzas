@@ -94,4 +94,25 @@ class AuthSessionViewModelTest {
         assertTrue(loggedInAgain)
         assertTrue(vm.shouldRequireBiometricNow())
     }
+
+    @Test
+    fun `registro rechaza envio si no se aceptan terminos y politicas`() {
+        val vm = createViewModel()
+
+        val registered = vm.register(
+            fullName = "Carlos Ruiz",
+            email = "carlos@cresci.app",
+            phone = "99887766",
+            birthDate = "10/03/1995",
+            password = "secreta123",
+            confirmPassword = "secreta123",
+            acceptedTerms = false,
+        )
+
+        assertFalse(registered)
+        assertEquals(
+            "Debes aceptar los Términos de uso y la Política de privacidad.",
+            vm.feedback.value.errorMessage,
+        )
+    }
 }

@@ -72,6 +72,7 @@ class AuthSessionViewModel(
         birthDate: String,
         password: String,
         confirmPassword: String,
+        acceptedTerms: Boolean = true,
     ): Boolean {
         clearFeedback()
         val cleanName = fullName.trim()
@@ -91,6 +92,8 @@ class AuthSessionViewModel(
                 "La contraseña debe tener al menos 6 caracteres."
             password != confirmPassword ->
                 "Las contraseñas no coinciden."
+            !acceptedTerms ->
+                "Debes aceptar los Términos de uso y la Política de privacidad."
             else -> null
         }
 
